@@ -1,0 +1,345 @@
+<!doctype html><html lang="en"><head><meta charset="UTF-8">
+<meta name="author" content="7116-byte">
+<title>AFKV | Four-Point Key Quantization, Lossless Anchor Coding and Spatial Fidelity in Diffusion Transformers</title>
+<style>
+@page{size:A4;margin:0}*{box-sizing:border-box}
+:root{--ink:#112938;--teal:#006c66;--mid:#486475;--line:#cad8da;--pale:#eff6f5;--rust:#984515}
+body{margin:0;font-family:"Noto Sans SC","Microsoft YaHei","PingFang SC",sans-serif;background:#e7edef;color:var(--ink);font-size:10.6pt;line-height:1.72;font-weight:400;font-variant-numeric:tabular-nums;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.page{position:relative;width:210mm;height:297mm;margin:18px auto;padding:15mm 19mm 17mm;background:white;break-after:page}
+.page:last-child{break-after:auto}header,footer{display:flex;justify-content:space-between;align-items:center;color:var(--mid);font:600 9pt Arial,sans-serif;letter-spacing:.09em}
+header{padding-bottom:3mm;border-bottom:1px solid var(--line);margin-bottom:7mm}
+header b{font-size:12pt;letter-spacing:.14em;color:var(--teal)}
+footer{position:absolute;bottom:11mm;left:19mm;right:19mm;border-top:1px solid var(--line);padding-top:3mm;font-size:8.4pt;font-weight:400;letter-spacing:.045em}
+a{color:var(--teal);text-decoration:none}footer a{color:var(--mid)}
+h1,h2,h3{margin:0;font-weight:700;line-height:1.32;letter-spacing:-.015em}
+h1{font-size:23.2pt;margin:3mm 0 2mm}h2{font-size:19.5pt;margin:0 0 5mm}h3{font-size:12.6pt;margin:5mm 0 2mm;color:var(--teal)}
+h2 span{font:700 13pt Arial;color:var(--teal);margin-right:3mm}
+p{margin:2.5mm 0;text-align:justify}strong,b{font-weight:700}
+.kicker{font:700 9pt Arial;color:var(--teal);letter-spacing:.14em}
+.subtitle{font:italic 12.7pt/1.4 Georgia,serif;color:var(--mid);margin:3mm 0}
+.author{display:flex;justify-content:space-between;border-bottom:1px solid var(--line);padding:2mm 0 4mm;color:var(--mid);font-size:9.3pt}
+.abstract{font-size:10.3pt;line-height:1.78}.note,figcaption{font-size:9.2pt;line-height:1.62;color:var(--mid);margin-top:2mm}
+.eq{background:var(--pale);border-left:3px solid var(--teal);font:italic 12.3pt/1.58 Cambria,Georgia,serif;padding:3mm 5mm;margin:3mm 0}
+.eq small{float:right;font:9pt Arial;color:var(--mid);padding-top:1.5mm}
+table{border-collapse:collapse;width:100%;font-size:9.7pt;margin:3mm 0 2mm;line-height:1.4}
+th,td{text-align:right;border-bottom:1px solid var(--line);padding:2.2mm 2mm;white-space:nowrap}
+th{font-size:9pt;font-weight:600;color:var(--mid);border-top:1.5px solid var(--ink);background:#f6f9f9}td:first-child,th:first-child{text-align:left}
+tr:last-child td{border-bottom:1.2px solid var(--mid)}tr.hi td{background:var(--pale);color:var(--teal);font-weight:600}
+figure{margin:4mm 0}.bar{display:grid;grid-template-columns:30mm 1fr 25mm;align-items:center;gap:2mm;font:10.4pt Arial;margin:2.8mm 0}
+.bar span{text-align:right}.rail{height:4mm;background:#ebf1f2}.rail i{display:block;height:100%;background:var(--teal)}
+.tiled{display:grid;grid-template-columns:50mm 1fr;gap:6mm;align-items:center;background:var(--pale);padding:3mm 5mm}
+.tiled p{font-size:10pt}.refs{padding-left:0;list-style:none;counter-reset:src;font:10pt/1.5 Georgia,serif}
+.refs li{counter-increment:src;margin:2.5mm 0;padding-left:9mm;position:relative}
+.refs li:before{content:"[" counter(src) "]";position:absolute;left:0;color:var(--teal);font:bold 10pt Arial}
+.refs a{font:9pt Arial}.small td,.small th{padding:1.65mm 1.5mm}
+.fine{font-size:9.8pt}.mark{color:var(--teal)}code{font:9.5pt Consolas,monospace}
+main.new{font-size:10.3pt;line-height:1.68}.new h3{margin-top:4.3mm}.new h2{margin-bottom:4mm}
+.new table{margin:3.1mm 0 1.7mm}.new .eq{font-size:11.9pt;margin:2.8mm 0}
+.new figure{margin:3mm 0}.new svg,.new img{width:100%;display:block}
+.new .lead{font-size:10.7pt}.new .caption{font-size:9.1pt;line-height:1.55;color:var(--mid)}
+.callout{background:var(--pale);padding:2.6mm 4mm;border-left:2.7px solid var(--teal);margin:3.8mm 0;font-size:10.1pt;line-height:1.65}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:3.5mm;background:#eff6f5;padding:3mm 4mm;margin:3.5mm 0}.duo div{font-size:9.4pt;line-height:1.62}.duo strong{font-size:10.4pt;color:#006c66}
+.keyline{display:flex;justify-content:flex-end;gap:4mm;font:10pt Arial;color:#3f5d68;margin-bottom:1.5mm}
+.final .refs{font:9.35pt/1.42 Georgia,serif;margin:1.5mm 0}.final .refs li{margin:1.85mm 0}.final .refs a{font-size:8.8pt}
+.final h3{margin:3.8mm 0 1.6mm}.final p{font-size:10.1pt;line-height:1.65}
+.new .compact{font-size:9.4pt}.new .compact td,.new .compact th{padding:1.55mm 1.5mm}
+body{font-family:Arial,Helvetica,sans-serif;font-size:10.7pt;line-height:1.49}
+header{margin-bottom:6.6mm}h1{font-size:23.2pt;line-height:1.18;margin:4mm 0}h2{font-size:19.2pt;margin:0 0 4.2mm}h3{font-size:12.6pt;margin:4.4mm 0 2mm}
+p{text-align:left;margin:2.6mm 0}.author{font-size:9.1pt}.abstract{font-size:10.45pt;line-height:1.5}
+.note,figcaption,.new .caption{font-size:9.25pt;line-height:1.44}
+main.new{font-size:10.6pt;line-height:1.48}.new .lead{font-size:10.8pt}
+.new h3{margin-top:4.3mm;white-space:pre-wrap}h3{white-space:pre-wrap}.tiled p{font-size:10pt}
+.eq{line-height:1.47}td,th{padding:1.9mm 1.4mm}
+.duo div{line-height:1.42;font-size:9.8pt}.callout{font-size:10.1pt;line-height:1.46}
+.new .compact th{font-size:8.65pt}.new .compact td,.new .compact th{padding:1.5mm 1.45mm}
+.final p{font-size:10.45pt;line-height:1.47}.final .refs{font-size:9.7pt;line-height:1.43}
+.street .labels{display:grid;grid-template-columns:repeat(3,1fr);padding:1.5mm 0 1mm;font:bold 9.1pt Arial;color:#155b60}
+.street .labels span{padding-left:1.8mm}.street .crop{overflow:hidden;aspect-ratio:1452/315}
+.street .crop img{transform:translateY(-7.6%)}.street .lower img{transform:translateY(-60.15%)}
+section:nth-of-type(5) main,section:nth-of-type(n+7):nth-of-type(-n+12) main.new{font-size:10.15pt;line-height:1.42}
+section:nth-of-type(n+7):nth-of-type(-n+12) main.new h3{margin:3.6mm 0 1.8mm}
+section:nth-of-type(12) .duo div,section:nth-of-type(12) .callout{font-size:9.6pt;line-height:1.38}
+section:nth-of-type(12) p{margin:2.1mm 0}
+section:nth-of-type(12) .lead{font-size:10.25pt}
+section:nth-of-type(12) figure{margin:1.8mm 0}
+section:nth-of-type(12) .duo{margin:2.2mm 0;padding:2.1mm 3mm}
+section:nth-of-type(12) .callout{margin:2mm 0}
+section:nth-of-type(5) table,section:nth-of-type(7) main.new table,section:nth-of-type(11) main.new table{margin:2mm 0}
+section:nth-of-type(7) main.new .compact td{padding:1.15mm 1.4mm}
+section:nth-of-type(7) main.new p,section:nth-of-type(11) main.new p{margin:2mm 0}
+@media print{body{background:white}.page{margin:0}}
+</style></head><body><section class="page"><header><b>AFKV</b><span>DIFFUSION TRANSFORMERS &nbsp; / &nbsp; REV. 3</span></header><main><div class="kicker">SYSTEMS &amp; QUANTIZATION &nbsp; / &nbsp; TECHNICAL REPORT</div>
+<h1>AFKV: Four-Point Key Quantization,<br>Lossless Anchor Coding and Spatial<br>Fidelity in Diffusion Transformers</h1>
+<div class="author"><b>7116-byte</b><span>ComfyUI-AFKV 2.3.0 · 13 December 2026 · Technical report, revision 3 · Not peer reviewed</span></div>
+<h3>Abstract</h3>
+<p class="abstract">Keys at neighboring image positions can share a large common component. How can a quantizer represent both this component and small local changes? We study two complementary approaches. Rotated INT8 (INT8C) spreads peaks across channels to make better use of a shared step size. AFKV preserves one BF16 anchor per 2 × 2 neighborhood and quantizes prediction residuals at the other three positions.</p>
+<p class="abstract">With two reference images in Qwen Image 2.1, K20 averaged 7.903 bits per key element including lossless anchors. With INT8C values, it saved 28.43 MiB of persistent cache over INT8C keys. Mean sampling times differed by 0.003 s. Changing only the anchor format yielded byte-identical PNG files in eight matched regression tests.</p>
+<p class="abstract">On 4K H3 Image tensors, K20 reduced error in adjacent differences by 70.1% relative to scaled FP8 E4M3FN. INT8C still had lower error. Across eight inputs and six methods, K20 had the lowest mean pixel error against native KV and scored 2.50 points above INT8C on contour fidelity. P32 temporarily halves local position phases and reduced mean pixel error by 11.68% relative to K32.</p>
+<p class="abstract">One street scene strongly influenced the mean contour score. Adding a single lynx image left K20 and P32 just 0.003 percentage points apart in mean pixel error. P32 had the lowest error when the five subjects received equal weight. More independent subjects are needed to test this ranking.</p>
+<figure>
+<div class="bar">BF16 / BF16<div class="rail"><i style="width:100%;background:#8297a3"></i></div><span>4,126.00</span></div>
+<div class="bar">K32 / INT8C<div class="rail"><i style="width:59.757%"></i></div><span>2,465.57</span></div>
+<div class="bar">INT8C / INT8C<div class="rail"><i style="width:51.14%;background:#465e72"></i></div><span>2,110.00</span></div>
+<div class="bar">K20 / INT8C<div class="rail"><i style="width:50.45%"></i></div><span>2,081.57</span></div>
+<figcaption>Figure 1. Persistent cache for two reference images in MiB, including 30 MiB of text. Bars start at zero. BF16 comes from an earlier resident-cache run. The other three configurations share one benchmark round. All runs used the same quantized model weights.</figcaption>
+</figure>
+<h3>Two experimental settings</h3>
+<p class="fine">Sections 1–5 cover Qwen reference caching. Sections 6–13 examine local key variation and image fidelity in H3. The H3 Image node in 2.3.0 offers K20 and P32. Both preserve native values. Neither showed consistent savings in total GPU memory.</p>
+<p class="note"><b>Keywords</b> · diffusion transformers · spatial prediction · quantization step · reference caching · contour fidelity</p></main><footer><a href="https://github.com/7116-byte/ComfyUI-AFKV">github.com/7116-byte/ComfyUI-AFKV</a><span>TECHNICAL REPORT &nbsp; · &nbsp; 01 &nbsp; / &nbsp; 16</span></footer></section>
+<section class="page"><header><b>AFKV</b><span>REFERENCE-IMAGE CACHE &nbsp; / &nbsp; REV. 3</span></header><main><h2><span>01</span>Reference prefixes and four-point coding</h2>
+<p>Let the queries of one head be <i>Q</i>. <i>K</i> and <i>V</i> include text, reference images and the target image. We quantize only reference image positions in this cache experiment.</p>
+<div class="eq"><small>(1)</small>O = softmax(QKᵀ / √d) V,　d = 128</div>
+<p>For two references, each layer stores its prefix on the first step. Target queries read it at every step. With 25 steps and 32 layers, this gives 32 layer writes and 800 layer decodes. Caching avoids recomputing the prefix, while decoding work grows with the number of steps.</p>
+<h3>1.1  Related work</h3>
+<p>KIVI [1] chooses different quantization axes for keys and values in language models. QuaRot [2] uses rotations to reduce outliers. Our INT8C control applies two normalized 64-dimensional Walsh–Hadamard transforms within each head and shares one FP16 step across 128 channels. It implements only the local transform. QuaRot applies rotations throughout the model.</p>
+<p>KV-Edit [3] reuses background keys and values for consistency in image editing. We study the cost of storing a fixed reference prefix within one sampling run. The memory traffic analysis in FlashAttention [4] also motivates measuring runtime directly when the encoded payload shrinks.</p>
+<h3>1.2  Partitioning a 64 × 64 grid into 1,024 neighborhoods</h3>
+<figure class="tiled">
+<svg viewBox="0 0 178 134" width="100%" xmlns="http://www.w3.org/2000/svg">
+<g stroke="#698e92" stroke-width="1.5" fill="none"><path d="M39 24 H139 V110 H39 Z"/><path d="M39 24 L139 110 M139 24 L39 110" stroke-dasharray="5 4"/></g>
+<g fill="#fff" stroke="#006c66" stroke-width="1.5"><circle cx="39" cy="24" r="19" fill="#006c66"/><circle cx="139" cy="24" r="19"/><circle cx="139" cy="110" r="19"/><circle cx="39" cy="110" r="19"/></g>
+<g text-anchor="middle" font-size="18" font-family="Arial" fill="#113446"><text x="39" y="30" fill="white">A</text><text x="139" y="30">B</text><text x="139" y="116">C</text><text x="39" y="116">D</text></g></svg>
+<div><b>Figure 2. Spatial ordering</b>
+<p>Start at the upper left with A and proceed clockwise through B, C and D. Each point is a 128-dimensional vector from one head. We apply the equations channel by channel and preserve every bit of A. Small changes between keys can make their differences easier to quantize.</p></div>
+</figure>
+<h3>1.3  K32 diagonal differences and error compensation</h3>
+<p>Hats denote reconstructed coefficients. After quantizing p and q, add the rounding error of p to r. This prevents the shared midpoint of B and D from directly inheriting that error.</p>
+<div class="eq"><small>(2)</small>p = (C − A) / 2,　q = (B − D) / 2<br>r = (B + D − A − C) / 2 + (p − p̂)<br>Ĉ = A + 2p̂,　B̂ = A + p̂ + r̂ + q̂,　D̂ = A + p̂ + r̂ − q̂</div>
+<p class="note">Group p, q and r in sets of 16, 32 and 32 channels. Three signed 10-bit codes and amortized FP16 steps cost 30 + 16 × (1/16 + 1/32 + 1/32) = 32 bits per channel, excluding A.</p></main><footer><a href="https://github.com/7116-byte/ComfyUI-AFKV">github.com/7116-byte/ComfyUI-AFKV</a><span>TECHNICAL REPORT &nbsp; · &nbsp; 02 &nbsp; / &nbsp; 16</span></footer></section>
+<section class="page"><header><b>AFKV</b><span>REFERENCE-IMAGE CACHE &nbsp; / &nbsp; REV. 3</span></header><main><h2><span>02</span>Query weighting and reversible packing</h2>
+<h3>2.1  Local linear prediction in K20</h3>
+<p>Predict B to the right and D below from A, then predict C from the two <strong>decoded</strong> differences. The encoder and decoder thus use the same baseline for C. Without quantization error, both (2) and (3) recover every point exactly, even when the four points are noncoplanar.</p>
+<div class="eq"><small>(3)</small>p = B − A,　q = D − A,　r = C − (A + p̂ + q̂)<br>B̂ = A + p̂,　D̂ = A + q̂,　Ĉ = A + p̂ + q̂ + r̂</div>
+<p>Let <i>x</i> denote the target and <i>b</i> its prediction baseline. Sample one query row every 16 reference positions to estimate the channelwise mean square <i>w</i>. For each group G, select the candidate step s with the lowest loss below. R denotes rounding back to BF16.</p>
+<div class="eq"><small>(4)</small>zᵢ(s) = clip(round((xᵢ − bᵢ) / s), −32, 31)<br>L(s) = ∑ᵢ∈G wᵢ [R(bᵢ + szᵢ(s)) − xᵢ]²</div>
+<p>The weights retain only the diagonal of the query second moment. Reference queries approximate later target queries, and the loss omits softmax and V. For each group, estimate an initial index from the extrema and try offsets 0, −1 and 1 through 7, clipping indices to [0, 255].</p>
+<p>For u = x − b, convert max(−min(u)/32, max(u)/31) to FP16. Subtract 0x1400 from its bit pattern and shift right by six bits. To decode index j, interpret 0x1400 + 64j as FP16. This requires no stored step table.</p><p>The three 6-bit coefficients use groups of 16, 8 and 16 channels with 8-bit step indices. This costs 18 + 8 × (1/16 + 1/8 + 1/16) = 20 bits per channel for three positions. Reconstruction also needs anchor A.</p>
+<h3>2.2  Adaptive exponent coding for anchors</h3>
+<p>BF16 uses one sign bit, eight exponent bits and seven fraction bits. For each 128-component anchor, let h be the largest raw exponent and m their rounded mean. Test t = h, then min(h, m + j) for j from 1 to 4. Choose the first t maximizing coverage of [t − 6, t].</p>
+<figure>
+<div style="display:flex;height:10mm;align-items:center;text-align:center;font-size:9pt;color:white;font-weight:600"><div style="background:#146c67;width:49%;padding:2.1mm">Sign and fraction · 128 B</div><div style="background:#395b72;width:24%;padding:2.1mm">Codes · 48 B</div><div style="background:#637c8b;width:13%;padding:2.1mm">Hdr 4 B</div><div style="background:#9b521f;width:14%;padding:2.1mm">Extra e B</div></div>
+<figcaption>Figure 3. Logical layout of one anchor vector, schematic widths. The 32-bit header holds an 8-bit upper bound and a 24-bit offset into the exception stream. The implementation stores payloads, headers and exceptions separately.</figcaption>
+</figure>
+<p>Store exponents E in range as t − E, from 0 through 6. Write 7 elsewhere and append the original exponents in channel order. A prefix sum over exception flags gives their addresses. Sign and fraction bits remain intact. Even special values and signed zeros round-trip exactly at the anchor.</p></main><footer><a href="https://github.com/7116-byte/ComfyUI-AFKV">github.com/7116-byte/ComfyUI-AFKV</a><span>TECHNICAL REPORT &nbsp; · &nbsp; 03 &nbsp; / &nbsp; 16</span></footer></section>
+<section class="page"><header><b>AFKV</b><span>REFERENCE-IMAGE CACHE &nbsp; / &nbsp; REV. 3</span></header><main><h2><span>03</span>Limits on cache savings</h2>
+<h3>3.1  When does K20 use less memory than INT8C?</h3>
+<p>Let e be the mean exception count per 128-dimensional anchor, a the mean bits per anchor component and b the mean bits per key element across the four positions. Counting payloads, headers, exceptions and steps, and excluding allocator alignment, we obtain</p>
+<div class="eq"><small>(5)</small>a = 8(176 + 4 + e) / 128 = 11.25 + e / 16<br>b₂₀ = (20 + a) / 4 = 7.8125 + e / 64<br>b₃₂ = (32 + a) / 4 = 10.8125 + e / 64</div>
+<p>INT8C costs 8 + 16/128 = 8.125 bits including the step. K20 uses less storage exactly when <b>e &lt; 20</b>. If a packet exceeds the 24-bit exception offset range or averages more than 44 exceptions per group, the encoder tries a fixed 14-bit anchor format. It retains 16 bits if exact recovery fails. These options raise K20 to 8.5 and 9 bits respectively. For mixed formats, compare total bytes.</p>
+<h3>3.2  Maximum savings for two reference prefixes</h3>
+<p>These keys contain 2 × 4,096 × 32 × 32 × 128 = 2³⁰ elements. Saving one bit per element saves 128 MiB. Holding V and text fixed, K20 saves the following amount relative to INT8C.</p>
+<div class="eq"><small>(6)</small>ΔM = 128 (8.125 − b₂₀) = 40 − 2e　 MiB</div>
+<p>We measured a = 11.61149, or 5.784 exceptions per group. Equation (6) gives 28.43 MiB. Even with zero exceptions, the limit is 40 MiB for this short code and three-position budget. Under the same ideal conditions, K32 still costs 344 MiB more than INT8C.</p>
+<h3>3.3  Why use three-bit exponent codes?</h3>
+<table><thead><tr><th>Anchor source</th><th>Slices</th><th>2 bits</th><th>3 bits</th><th>4 bits</th><th>5 bits</th></tr></thead>
+<tbody><tr><td>Krea2 text to image</td><td>9</td><td>12.757</td><td><b>11.603</b></td><td>12.260</td><td>13.250</td></tr>
+<tr><td>MOSS text to image</td><td>9</td><td>12.848</td><td><b>11.727</b></td><td>12.268</td><td>13.250</td></tr>
+<tr><td>Qwen text to image</td><td>9</td><td>13.082</td><td><b>11.641</b></td><td>12.252</td><td>13.250</td></tr>
+<tr class="hi"><td>Qwen reference images</td><td>3</td><td>13.023</td><td>11.625</td><td>12.252</td><td>13.250</td></tr></tbody></table>
+<figcaption>Table 1. Total bits per anchor component, averaged equally over slices. Each code width reserves one exception marker. We packed the three-bit format and estimated the others from exception counts. These local samples differ in scope from the full two-reference average of 11.611 bits.</figcaption>
+<p class="fine">Two-bit codes save one fixed bit but span only three consecutive exponents. Extra exceptions offset the saving. Four and five bits reduce exceptions at a higher fixed cost. The three text-to-image models supply distribution samples only. Their generation paths do not persist these anchors.</p></main><footer><a href="https://github.com/7116-byte/ComfyUI-AFKV">github.com/7116-byte/ComfyUI-AFKV</a><span>TECHNICAL REPORT &nbsp; · &nbsp; 04 &nbsp; / &nbsp; 16</span></footer></section>
+<section class="page"><header><b>AFKV</b><span>REFERENCE-IMAGE CACHE &nbsp; / &nbsp; REV. 3</span></header><main><h2><span>04</span>Paired runs and image deviations</h2>
+<h3>4.1  Controls and measurements</h3>
+<p>We used a 16 GB RTX 5070 Ti, ComfyUI 0.48.0, PyTorch 2.13.0+cu130 and Triton 3.5.1. Qwen Image 2.1 used fixed INT8 ConvRot weights. Two 1024 × 1024 reference images supplied a person and an object for a single composite at the same resolution. We used 25 Euler steps, the simple scheduler, CFG 1 and denoise 1.</p>
+<p>Let I, L and S denote INT8C, K20 and K32 keys. Values stayed at INT8C. Run orders for seeds 20261212, 20261213 and 20261214 were ILS, LSI and SIL. After one warm-up step per configuration, we timed sampling only. We excluded model loading, prompt encoding, VAE decoding and file writes. Each run recorded 24 cache hits.</p>
+<p>The reference was a previous resident BF16 KV run with the same seed and inputs. All six four-point PNGs matched their earlier quantized counterparts byte for byte. We divided RGB values by 255 and computed mean absolute error (MAE) across channels and structural similarity (SSIM) with scikit-image, data_range = 1 and channel_axis = −1.</p>
+<h3>4.2  One pair of references and three seeds</h3>
+<table><thead><tr><th>Keys</th><th>Cache (MiB)</th><th>Peak alloc. (MiB)</th><th>Sampling (s)</th><th>MAE ↓</th><th>SSIM ↑</th></tr></thead>
+<tbody><tr><td>INT8C</td><td>2,110.00</td><td>9,581.97</td><td>14.296</td><td>2.321%</td><td>0.9104</td></tr><tr class="hi"><td>K20</td><td>2,081.57</td><td>9,481.46</td><td>14.299</td><td>0.907%</td><td>0.9606</td></tr><tr><td>K32</td><td>2,465.57</td><td>9,868.84</td><td>14.339</td><td>0.788%</td><td>0.9683</td></tr></tbody></table>
+<figcaption>Table 2. Each column is the arithmetic mean of three runs. Peak allocation counts bytes allocated by PyTorch. MAE is a percentage of full scale. All three plugin configurations used the same weights, value encoding and reference conditions.</figcaption>
+<table class="small"><thead><tr><th>Seed</th><th>INT8C MAE</th><th>K20 MAE</th><th>K32 MAE</th><th>Lowest MAE</th></tr></thead><tbody><tr><td>20261212</td><td>5.6395%</td><td>1.3613%</td><td>1.0007%</td><td>K32</td></tr><tr><td>20261213</td><td>0.5369%</td><td>0.5647%</td><td>0.4707%</td><td>K32</td></tr><tr><td>20261214</td><td>0.7859%</td><td>0.7943%</td><td>0.8938%</td><td>INT8C</td></tr></tbody></table>
+<figcaption>Table 3. Image deviations from BF16 KV at the same seed. Lower values mean a closer match to that reference. They do not measure subjective quality.</figcaption>
+<h3>4.3  Interpretation and uncertainty</h3>
+<p>K20 and INT8C differed by only 0.003 s in mean sampling time. A large INT8C deviation on the first seed raised its mean. On the other two seeds INT8C had lower MAE than K20. The medians for INT8C, K20 and K32 were 0.786%, 0.794% and 0.894%, reversing the ranking by mean.</p>
+<p>Varying the seed measures sampling variation within one scene. The nine runs shared a single reference pair and prompt. Each configuration and seed ran once, so timing differences have no independent replication.</p></main><footer><a href="https://github.com/7116-byte/ComfyUI-AFKV">github.com/7116-byte/ComfyUI-AFKV</a><span>TECHNICAL REPORT &nbsp; · &nbsp; 05 &nbsp; / &nbsp; 16</span></footer></section>
+<section class="page"><header><b>AFKV</b><span>REFERENCE-IMAGE CACHE &nbsp; / &nbsp; REV. 3</span></header><main><h2><span>05</span>Storage, decoding and rendering costs</h2>
+<h3>5.1  Changing only the anchor format</h3>
+<p>A separate test held the seed, coefficients, scales and V fixed within each mode. We ran the original 16-bit anchors (A), the adaptive format twice (B, B), then A again, using 25 steps per run. Within each mode all four final latent hashes matched.</p>
+<table><thead><tr><th>Key and anchor</th><th>Bits/key</th><th>Cache (MiB)</th><th>Peak alloc. (MiB)</th><th>Sampling (s)</th></tr></thead><tbody>
+<tr><td>K32 original</td><td>12.000</td><td>2,606.00</td><td>10,006.15</td><td>13.867</td></tr>
+<tr class="hi"><td>K32 adaptive</td><td>10.903</td><td>2,465.57</td><td>9,868.86</td><td>13.905</td></tr>
+<tr><td>K20 original</td><td>9.000</td><td>2,222.00</td><td>9,620.93</td><td>13.900</td></tr>
+<tr class="hi"><td>K20 adaptive</td><td>7.903</td><td>2,081.57</td><td>9,481.48</td><td>13.947</td></tr>
+</tbody></table>
+<figcaption>Table 4. Anchor ablation. Sampling times average two runs. Peak allocation is the larger of the two peaks. Compare absolute times only within this table. Both modes save the same cache space because they replace the same anchor tensor.</figcaption>
+<p>The cache shrank by 140.43 MiB. Peak PyTorch allocation fell by 137.29 MiB for K32 and 139.45 MiB for K20. Times rose by about 0.28% and 0.34%. Encoding counts exceptions and synchronizes, while decoding restores exponents per channel. The sample is too small to establish that these timing changes repeat.</p>
+<h3>5.2  Why smaller codes gave no consistent speedup</h3>
+<p>The current implementation reconstructs reference keys before passing them to attention with current image keys and values. An earlier direct-read kernel divided queries into blocks that could decode the same keys repeatedly. It also maintained online normalization and transformed the value coordinates. This prototype used the original 2.0 anchor format and was omitted from 2.2.0.</p>
+<table class="small"><thead><tr><th>Prototype</th><th>Decode first (s)</th><th>Direct read (s)</th><th>Time change</th><th>Peak saved</th></tr></thead><tbody>
+<tr><td>K32</td><td>14.034</td><td>18.734</td><td>+33.5%</td><td>70.67 MiB</td></tr>
+<tr><td>K20</td><td>13.919</td><td>18.903</td><td>+35.8%</td><td>65.42 MiB</td></tr></tbody></table>
+<figcaption>Table 5. One direct run and two controls per mode. Output MAE against the earlier path was 5.63% and 6.16%. Both operation order and the timing of V reconstruction changed, preventing attribution to the anchor.</figcaption>
+<h3>5.3  Peak allocation and persistent cache size</h3>
+<p>Table 2 shows a 28.43 MiB persistent cache difference between K20 and all-INT8C, but peak PyTorch allocation differed by 100.51 MiB. The four-point path defers reference decoding until target projection ends. This changes temporary tensor lifetimes, so coding alone cannot explain the entire peak difference.</p></main><footer><a href="https://github.com/7116-byte/ComfyUI-AFKV">github.com/7116-byte/ComfyUI-AFKV</a><span>TECHNICAL REPORT &nbsp; · &nbsp; 06 &nbsp; / &nbsp; 16</span></footer></section>
+<section class="page"><header><b>AFKV</b><span>NUMERICAL RESOLUTION &nbsp; / &nbsp; REV. 3</span></header><main class="new"><h2><span>06</span>Channel rotation and spatial prediction</h2>
+<p class="lead">INT8C rotates channels and K20 predicts values across space. Both change the distribution seen by a finite set of codes. They differ in what determines the quantization step.</p>
+<h3>6.1  How rotation uses the INT8 range</h3>
+<p>Let H be a block-diagonal matrix of two normalized order-64 Hadamard matrices. For the 128-vector x at one position in one head, INT8C computes y = Hx and selects an FP16 step from its peak. The unrotated control uses the identity. Omitting the minimum-step guard gives</p>
+<div class="eq"><small>(7)</small>s = FP16(max |yᵢ| / 127),　x̂ = Hᵀ[s · clip(round(y / s), −127, 127)]</div>
+<p>Rotation preserves the sum of squares. When the peak-to-root-mean-square (RMS) ratio falls, a smaller step can cover a signal of the same energy [2]. In the 4K porcelain slices, the mean ratio fell from <b>3.758 to 2.848</b> and key reconstruction error fell by 41.4%. The code limits remain ±127. Individual vector peaks may still increase.</p>
+<h3>6.2  Local resolution and direct FP8 storage</h3>
+<p>FP8 spans orders of magnitude using exponents. Fraction bits set the spacing within each exponent interval [5]. In E4M3 the next value above 32 is 4 units away, so 32 and 32.25 map to the same code. With A = 32 and B = 32.25, K20 quantizes the difference 0.25. Index 64 in (4) gives a step of 1/64, so code 16 represents this difference exactly.</p>
+<div class="callout"><b>Local resolution here is relative to direct FP8 storage.</b> K20 combines a BF16 anchor, signed 6-bit residuals and an 8-bit index for a shared step. The index selects a scale for a group of residuals. Other residuals in the group and BF16 output rounding also determine which changes survive.</div>
+<h3>6.3  Matched comparisons on 4K keys</h3><table class="compact"><thead><tr><th>Encoding</th><th>Key L2 ↓</th><th>Diff. L2 ↓</th><th>Exact ↑</th><th>Sign ↑</th></tr></thead><tbody>
+<tr><td>INT8, unrotated</td><td>1.054%</td><td>5.834%</td><td>9.06%</td><td>62.74%</td></tr>
+<tr class="hi"><td>INT8C</td><td>0.618%</td><td>2.544%</td><td>11.36%</td><td>75.84%</td></tr>
+<tr><td>FP8 E4M3FN</td><td>2.641%</td><td>12.864%</td><td>1.30%</td><td>41.10%</td></tr>
+<tr><td>FP8 E5M2</td><td>5.220%</td><td>24.173%</td><td>0.39%</td><td>28.88%</td></tr>
+<tr><td>FP8 E4M3FN, scaled</td><td>2.362%</td><td>10.158%</td><td>5.53%</td><td>73.69%</td></tr>
+<tr class="hi"><td>K20, spatial</td><td>1.034%</td><td>3.036%</td><td>11.26%</td><td>61.63%</td></tr>
+</tbody></table>
+<figcaption>Table 6. Fifteen porcelain slices, seed 20261213. Relative L2 for differences covers every horizontal and vertical neighbor, including tile boundaries. A small difference is nonzero and at most 1/64 of the two positions’ mean RMS in magnitude. Exact and Sign give the fractions of these channel differences recovered exactly or with the correct sign.</figcaption>
+<p>K20 beat scaled E4M3FN on adjacent-difference error in all 15 slices, reducing the mean by 70.1%. It beat INT8C on three. K20 reproduced more small differences exactly than scaled FP8 but preserved the sign less often.</p></main><footer><a href="https://github.com/7116-byte/ComfyUI-AFKV">github.com/7116-byte/ComfyUI-AFKV</a><span>TECHNICAL REPORT &nbsp; · &nbsp; 07 &nbsp; / &nbsp; 16</span></footer></section>
+<section class="page"><header><b>AFKV</b><span>CONTROLLED PERTURBATIONS &nbsp; / &nbsp; REV. 3</span></header><main class="new"><h2><span>07</span>How a strong channel affects its neighbors</h2>
+<h3>7.1  Tensors, formats and error metrics</h3>
+<p>We sampled the native H3 Image porcelain run at denoising steps 1, 3 and 6 and layers 0, 12, 25, 37 and 49. Each slice contains post-RoPE image keys and matching queries from eight evenly spaced heads out of 56. We divided the Frobenius norm of the error by that of the original and averaged the 15 ratios equally. For adjacent differences, we first concatenated horizontal and vertical differences.</p>
+<p>INT8 and INT8C share one FP16 step per 128 channels. We clipped both direct FP8 formats to their finite ranges. In the 4K slices, 759 components exceeded the E4M3FN magnitude limit of 448. To control for saturation we also tested a scaled variant with an FP16 scale equal to the peak divided by 448 for each group of 128. All paths reconstruct BF16. The formats in Table 6 have different bit budgets.</p>
+<p>On a 32 × 32 synthetic grid we alternated 32 and 32.25 by column in all channels, with Q set to one. Direct E4M3FN mapped both columns to 32. K20, INT8C and scaled E4M3FN recovered every value. The scaled variant can vary its step by position. The example isolates the limit of direct conversion.</p>
+<h3>7.2  Fixed amplitude, different spatial patterns</h3>
+<p>We replaced one channel per head across the grid with a constant or an alternating sign pattern of equal magnitude. The other 127 channels and Q were unchanged. We used the original head RMS as the amplitude unit and cycled through 120 channel indices over 15 slices. We measured error only on the untouched channels.</p>
+<figure><div class="keyline"><b style="color:#ad5425">■ INT8C</b><b class="mark">● K20</b></div><svg role="img" aria-label="Relative error in the other channels under constant and alternating perturbations" viewBox="0 0 640 222" xmlns="http://www.w3.org/2000/svg" font-family="Arial,sans-serif" font-size="11.5" fill="#223f4c"><text x="165" y="15" fill="#244451" font-size="13" text-anchor="middle">Constant across positions</text><path d="M34 176.0h242" stroke="#d0dedd" stroke-width="0.9"/><text x="28" y="180.0" fill="#244451" font-size="10.6" text-anchor="end">0%</text><path d="M34 149.0h242" stroke="#d0dedd" stroke-width="0.9"/><text x="28" y="153.0" fill="#244451" font-size="10.6" text-anchor="end">1%</text><path d="M34 122.0h242" stroke="#d0dedd" stroke-width="0.9"/><text x="28" y="126.0" fill="#244451" font-size="10.6" text-anchor="end">2%</text><path d="M34 95.0h242" stroke="#d0dedd" stroke-width="0.9"/><text x="28" y="99.0" fill="#244451" font-size="10.6" text-anchor="end">3%</text><path d="M34 68.0h242" stroke="#d0dedd" stroke-width="0.9"/><text x="28" y="72.0" fill="#244451" font-size="10.6" text-anchor="end">4%</text><path d="M34 41.0h242" stroke="#d0dedd" stroke-width="0.9"/><text x="28" y="45.0" fill="#244451" font-size="10.6" text-anchor="end">5%</text><text x="34" y="192" fill="#244451" font-size="11" text-anchor="middle">0</text><text x="68" y="192" fill="#244451" font-size="11" text-anchor="middle">1</text><text x="102" y="192" fill="#244451" font-size="11" text-anchor="middle">4</text><text x="136" y="192" fill="#244451" font-size="11" text-anchor="middle">8</text><text x="170" y="192" fill="#244451" font-size="11" text-anchor="middle">16</text><text x="204" y="192" fill="#244451" font-size="11" text-anchor="middle">32</text><text x="238" y="192" fill="#244451" font-size="11" text-anchor="middle">64</text><text x="272" y="192" fill="#244451" font-size="11" text-anchor="middle">128</text><polyline fill="none" stroke="#ad5425" stroke-width="2.4" points="34,159.377 68,159.277 102,158.324 136,156.142 170,150.567 204,138.515 238,114.161 272,65.339"/><rect x="31.3" y="156.677" width="5.4" height="5.4" fill="#ad5425"/><rect x="65.3" y="156.577" width="5.4" height="5.4" fill="#ad5425"/><rect x="99.3" y="155.624" width="5.4" height="5.4" fill="#ad5425"/><rect x="133.3" y="153.442" width="5.4" height="5.4" fill="#ad5425"/><rect x="167.3" y="147.867" width="5.4" height="5.4" fill="#ad5425"/><rect x="201.3" y="135.815" width="5.4" height="5.4" fill="#ad5425"/><rect x="235.3" y="111.461" width="5.4" height="5.4" fill="#ad5425"/><rect x="269.3" y="62.639" width="5.4" height="5.4" fill="#ad5425"/><text x="279" y="68.83924497539763" fill="#ad5425" font-size="11" text-anchor="start">4.10</text><polyline fill="none" stroke="#006c66" stroke-width="2.4" points="34,148.167 68,148.167 102,148.167 136,148.167 170,148.167 204,148.167 238,148.167 272,148.167"/><circle cx="34" cy="148.167" r="3" fill="#006c66"/><circle cx="68" cy="148.167" r="3" fill="#006c66"/><circle cx="102" cy="148.167" r="3" fill="#006c66"/><circle cx="136" cy="148.167" r="3" fill="#006c66"/><circle cx="170" cy="148.167" r="3" fill="#006c66"/><circle cx="204" cy="148.167" r="3" fill="#006c66"/><circle cx="238" cy="148.167" r="3" fill="#006c66"/><circle cx="272" cy="148.167" r="3" fill="#006c66"/><text x="279" y="151.66702867633228" fill="#006c66" font-size="11" text-anchor="start">1.03</text><text x="487" y="15" fill="#244451" font-size="13" text-anchor="middle">Alternating signs</text><path d="M356 176.0h242" stroke="#d0dedd" stroke-width="0.9"/><text x="350" y="180.0" fill="#244451" font-size="10.6" text-anchor="end">0%</text><path d="M356 149.0h242" stroke="#d0dedd" stroke-width="0.9"/><text x="350" y="153.0" fill="#244451" font-size="10.6" text-anchor="end">3%</text><path d="M356 122.0h242" stroke="#d0dedd" stroke-width="0.9"/><text x="350" y="126.0" fill="#244451" font-size="10.6" text-anchor="end">6%</text><path d="M356 95.0h242" stroke="#d0dedd" stroke-width="0.9"/><text x="350" y="99.0" fill="#244451" font-size="10.6" text-anchor="end">9%</text><path d="M356 68.0h242" stroke="#d0dedd" stroke-width="0.9"/><text x="350" y="72.0" fill="#244451" font-size="10.6" text-anchor="end">12%</text><path d="M356 41.0h242" stroke="#d0dedd" stroke-width="0.9"/><text x="350" y="45.0" fill="#244451" font-size="10.6" text-anchor="end">15%</text><text x="356" y="192" fill="#244451" font-size="11" text-anchor="middle">0</text><text x="390" y="192" fill="#244451" font-size="11" text-anchor="middle">1</text><text x="424" y="192" fill="#244451" font-size="11" text-anchor="middle">4</text><text x="458" y="192" fill="#244451" font-size="11" text-anchor="middle">8</text><text x="492" y="192" fill="#244451" font-size="11" text-anchor="middle">16</text><text x="526" y="192" fill="#244451" font-size="11" text-anchor="middle">32</text><text x="560" y="192" fill="#244451" font-size="11" text-anchor="middle">64</text><text x="594" y="192" fill="#244451" font-size="11" text-anchor="middle">128</text><polyline fill="none" stroke="#ad5425" stroke-width="2.4" points="356,170.459 390,170.423 424,170.099 458,169.372 492,167.513 526,163.497 560,155.379 594,139.104"/><rect x="353.3" y="167.759" width="5.4" height="5.4" fill="#ad5425"/><rect x="387.3" y="167.723" width="5.4" height="5.4" fill="#ad5425"/><rect x="421.3" y="167.399" width="5.4" height="5.4" fill="#ad5425"/><rect x="455.3" y="166.672" width="5.4" height="5.4" fill="#ad5425"/><rect x="489.3" y="164.813" width="5.4" height="5.4" fill="#ad5425"/><rect x="523.3" y="160.797" width="5.4" height="5.4" fill="#ad5425"/><rect x="557.3" y="152.679" width="5.4" height="5.4" fill="#ad5425"/><rect x="591.3" y="136.404" width="5.4" height="5.4" fill="#ad5425"/><text x="601" y="142.60403350737027" fill="#ad5425" font-size="11" text-anchor="start">4.10</text><polyline fill="none" stroke="#006c66" stroke-width="2.4" points="356,166.722 390,165.336 424,151.536 458,130.337 492,94.638 526,59.886 560,49.007 594,49.108"/><circle cx="356" cy="166.722" r="3" fill="#006c66"/><circle cx="390" cy="165.336" r="3" fill="#006c66"/><circle cx="424" cy="151.536" r="3" fill="#006c66"/><circle cx="458" cy="130.337" r="3" fill="#006c66"/><circle cx="492" cy="94.638" r="3" fill="#006c66"/><circle cx="526" cy="59.886" r="3" fill="#006c66"/><circle cx="560" cy="49.007" r="3" fill="#006c66"/><circle cx="594" cy="49.108" r="3" fill="#006c66"/><text x="601" y="52.607566825244305" fill="#006c66" font-size="11" text-anchor="start">14.10</text><text x="320" y="216" fill="#244451" font-size="11.5" text-anchor="middle">Replacement amplitude / original head RMS (discrete levels)</text></svg><figcaption>Figure 4. Relative L2 on the other 127 channels. The vertical scales differ. Zero sets the selected channel to zero. The largest observed 4K peak was 11.68 times the head RMS. Larger amplitudes were synthetic stress tests excluded from further sampling.</figcaption></figure>
+<p>With a constant signal, K20 reconstructed the other channels identically at every amplitude. At 32 times RMS, INT8C error was 1.388% and K20 error was 1.031%. Alternating signs at that amplitude raised K20 error to 12.902%, with INT8C at 1.389%. <b>Spatial differences cancel common components and can amplify opposing changes.</b></p>
+<p class="note">Across 1K, 2K and 4K, none of 330,301,440 rotated coefficients exceeded ±127 after rounding. Replaying the plugin’s Triton operation order reproduced every code. Dividing separately in PyTorch before rounding changed 4,822 codes. Reaching an endpoint alone does not establish clipping.</p></main><footer><a href="https://github.com/7116-byte/ComfyUI-AFKV">github.com/7116-byte/ComfyUI-AFKV</a><span>TECHNICAL REPORT &nbsp; · &nbsp; 08 &nbsp; / &nbsp; 16</span></footer></section>
+<section class="page"><header><b>AFKV</b><span>LOCAL VARIATION &nbsp; / &nbsp; REV. 3</span></header><main class="new"><h2><span>08</span>Where does anchor prediction help?</h2>
+<p class="lead">The controlled test measures the encoder’s response. To estimate how often these conditions occur, we replayed the native 4K mountain scene, seed 370102, copying unquantized keys at each layer and applying both encoders to the copies. The final native latent matched the SHA-256 of the uninstrumented run.</p>
+<h3>8.1  Grouping tiles by spatial variation</h3>
+<p>Let X be the 4 × 128 matrix of four positions in one head. Subtract the channelwise four-point mean μ from each row to form X₀. We define relative variation ρ and within-group error E below. Native keys always determine group membership.</p>
+<div class="eq"><small>(8)</small>ρ = ‖X₀‖<sub>F</sub> / ‖X‖<sub>F</sub>　　 E = √(Σ ‖X̂ − X‖<sub>F</sub>² / Σ ‖X‖<sub>F</sub>²)</div>
+<p>Each of 56 heads has 4,096 tiles on a 128 × 128 grid. Over six steps and 50 layers we examined 68,812,800 tiles. We compared squared errors tile by tile and pooled energies within each group using (8).</p><table class="small"><thead><tr><th>Variation ρ</th><th>Tile share</th><th>INT8C error</th><th>K20 error</th><th>K20 wins</th></tr></thead><tbody>
+<tr class="hi"><td>&lt; 12.5%</td><td>2.34%</td><td>0.391%</td><td>0.225%</td><td>98.69%</td></tr>
+<tr><td>12.5% to &lt; 25%</td><td>13.88%</td><td>0.513%</td><td>0.483%</td><td>59.12%</td></tr>
+<tr><td>25% to &lt; 50%</td><td>75.56%</td><td>0.673%</td><td>1.096%</td><td>2.77%</td></tr>
+<tr><td>≥ 50%</td><td>8.23%</td><td>0.685%</td><td>1.662%</td><td>&lt; 0.01%</td></tr>
+<tr><td>All tiles</td><td>100.00%</td><td>0.503%</td><td>0.668%</td><td>12.61%</td></tr>
+</tbody></table>
+<figcaption>Table 7. K20 wins when its squared error is lower. All tiles belong to one trajectory and cannot count as independent renders. Table 6 averages slices equally. Here we pool energy by group, changing both the sample and the denominator.</figcaption>
+<div class="duo"><div><strong>K20 leads at low variation</strong><br>For ρ &lt; 1/8, subtracting each original and reconstructed tile’s own mean isolates variation. Error fell from 4.721% to 2.717%. This group covers only 2.34% of tiles.</div><div><strong>INT8C leads overall</strong><br>About 84% of tiles have ρ ≥ 1/4. Large residuals weaken prediction from nearby keys. Across all tiles, K20 has higher relative key error than INT8C.</div></div>
+<h3>8.2  Common components and small differences</h3>
+<p>In the last layer, 46.95% of mountain tiles had ρ &lt; 1/8, versus 1.43% across the other 49 layers. Excluding the last layer, K20 still won 98.57% of low-variation tiles. We use 1/8 as a descriptive boundary only. Inference uses a fixed mode.</p>
+<p>Similar tiles and small channel differences are distinct conditions. In the porcelain 4K slices, 49.34% of equal neighboring components stayed equal under K20, versus 28.30% under INT8C. For nonzero differences no larger than 1/64 of the two positions’ mean RMS, K20 rounded 23.67% to zero and INT8C rounded 7.10% to zero. Prediction can also erase detail.</p></main><footer><a href="https://github.com/7116-byte/ComfyUI-AFKV">github.com/7116-byte/ComfyUI-AFKV</a><span>TECHNICAL REPORT &nbsp; · &nbsp; 09 &nbsp; / &nbsp; 16</span></footer></section>
+<section class="page"><header><b>AFKV</b><span>SPATIAL FIDELITY &nbsp; / &nbsp; REV. 3</span></header><main class="new"><h2><span>09</span>Spatial fidelity in 4K renders</h2>
+<p>We generated 24 images at 4096 × 4096 in MiniMax H3 Image. Four prompts with two seeds each ran with native KV, all-layer INT8C keys and all-layer K20 keys. We fixed INT8 ConvRot weights, Euler, the simple scheduler, six steps and the VAE. Only image keys changed before attention. Values and text remained native. Each reference used BF16 KV at the same seed. H3 has no image KV cache shared across steps.</p>
+<h3>9.1  Multiscale contours and native corners</h3>
+<p>Without registration, we applied Gaussian smoothing and Canny edge detection to luminance at 4096, 2048 and 1024 pixels. A one-to-one match requires distance at most two pixels at that scale and gradient directions within 30° modulo 180°. Let R and T count reference and test contour pixels, and M be the maximum number of matches.</p>
+<div class="eq"><small>(9)</small>F1 = 2M / (R + T)　　 S = 100 · mean(F1<sub>4096</sub>, F1<sub>2048</sub>, F1<sub>1024</sub>)</div>
+<p>We separately tracked 2,500 corners from the native image. Retention requires a valid track, a forward-backward error of at most 1.5 pixels and a forward displacement of at most 8 pixels. Failed tracks remain in the denominator.</p><table class="compact"><thead><tr><th>Subject and seed</th><th>INT8C S</th><th>K20 S</th><th>Gain</th><th>INT8C corners</th><th>K20 corners</th></tr></thead><tbody>
+<tr><td>Porcelain 20261213</td><td>71.81</td><td>74.51</td><td>+2.70</td><td>57.80%</td><td>63.60%</td></tr>
+<tr><td>Porcelain 20261214</td><td>83.27</td><td>85.14</td><td>+1.87</td><td>78.84%</td><td>81.36%</td></tr>
+<tr><td>Mountains 370101</td><td>87.92</td><td>90.48</td><td>+2.56</td><td>92.16%</td><td>95.08%</td></tr>
+<tr><td>Mountains 370102</td><td>89.35</td><td>90.13</td><td>+0.78</td><td>97.76%</td><td>96.48%</td></tr>
+<tr><td>Portrait 370103</td><td>74.40</td><td>74.66</td><td>+0.26</td><td>67.20%</td><td>69.36%</td></tr>
+<tr><td>Portrait 370104</td><td>84.92</td><td>86.46</td><td>+1.54</td><td>93.28%</td><td>95.40%</td></tr>
+<tr><td>Street 370105</td><td>81.14</td><td>75.22</td><td>−5.92</td><td>84.44%</td><td>77.08%</td></tr>
+<tr><td>Street 370106</td><td>61.92</td><td>78.15</td><td>+16.23</td><td>47.72%</td><td>79.12%</td></tr>
+<tr class="hi"><td>Mean of eight</td><td>79.34</td><td>81.84</td><td>+2.50</td><td>77.40%</td><td>82.19%</td></tr>
+</tbody></table>
+<figcaption>Table 8. Contour score S and corner retention at matched seeds. Gain is K20 minus INT8C, calculated before rounding. This round compared two methods. Table 10 covers six. FP8 was evaluated only on slices.</figcaption>
+<h3>9.2  Sensitivity to inputs and timing</h3>
+<p>K20 scored higher on seven inputs. The mean gain was +2.50 points and the median +1.71. The gap to 100 fell by 12.12%. Seed 370106 contributed about 81% of the net gain. Excluding it left +0.54 points on average. Tolerances of one or three pixels per scale yielded mean gains of +3.14 and +2.02 points, each with seven wins and one loss.</p>
+<p class="note">Six mountain, portrait and street inputs shared one timing protocol. Mean sampling took 40.898 s for INT8C and 41.056 s for K20. Peak PyTorch allocations matched for every pair. K20 reconstructed in place. INT8C packed and decoded. Both supplied BF16 to attention. Earlier porcelain runs were excluded from these means.</p></main><footer><a href="https://github.com/7116-byte/ComfyUI-AFKV">github.com/7116-byte/ComfyUI-AFKV</a><span>TECHNICAL REPORT &nbsp; · &nbsp; 10 &nbsp; / &nbsp; 16</span></footer></section>
+<section class="page"><header><b>AFKV</b><span>SPATIAL FIDELITY &nbsp; / &nbsp; REV. 3</span></header><main class="new"><h2><span>10</span>Local evidence and anchor ablations</h2>
+<p>A prominent object can survive while surrounding textures change. To interpret the global scores, we revisited both rainy street images. We selected windows after seeing differences and extracted contours at the three relative scales in (9). The windows add no observations to Table 8.</p>
+<figure><div role="img" aria-label="Matching street crops with native KV, INT8C and K20. Roof above, bookstore sign below." class="street">
+<div class="labels"><span>370105 · Roof · Native KV</span><span>INT8C</span><span>K20</span></div>
+<div class="crop"><img src="figures/street.png" alt=""></div>
+<div class="labels"><span>370106 · Sign · Native KV</span><span>INT8C</span><span>K20</span></div>
+<div class="crop lower"><img src="figures/street.png" alt=""></div></div>
+<figcaption>Figure 5. Identical street coordinates, from left to right, for native KV, INT8C and K20. Crops are reduced for display. We scored the 4K originals. The accompanying data give the top-left coordinates and dimensions.</figcaption></figure>
+<p>For 370105, INT8C added a thin rooftop pipe. K20 retained a closer skyline but changed the eaves and brickwork. Over the whole roof window, INT8C scored 77.87 and K20 scored 69.29. In 370106, K20 preserved more of the sign layout, raising the score from 42.95 to 77.62. In two mountain windows, lake and rock scores rose by 3.41 and 7.68 points.</p>
+<h3>10.1  Separating the anchor from the prediction baseline</h3>
+<p>We ran three interventions on both street seeds at every step and layer. First we restored native A after INT8C reconstruction. Then we replaced K20’s A with its INT8C reconstruction either after or before computing the three residuals. Replacing it first also changes the baseline for the other points.</p><table class="compact"><thead><tr><th>Intervention</th><th>OPEN box (px)</th><th>Center shift (px)</th><th>Image MAE</th></tr></thead><tbody>
+<tr><td>INT8C</td><td>357 × 227</td><td>91.1</td><td>11.299%</td></tr>
+<tr class="hi"><td>K20</td><td>320 × 187</td><td>0.7</td><td>6.100%</td></tr>
+<tr><td>INT8C, restore A</td><td>418 × 233</td><td>125.2</td><td>8.276%</td></tr>
+<tr><td>K20, swap A after fit</td><td>341 × 209</td><td>53.3</td><td>8.894%</td></tr>
+<tr><td>K20, swap A before fit</td><td>428 × 226</td><td>60.9</td><td>9.069%</td></tr>
+</tbody></table>
+<figcaption>Table 9. Street 370106. The native OPEN box spans 309 × 186 pixels. Connected components below gray level 110 define the joint box of the four letters. Both the anchor and the predictor appear to affect structure. Later sampling trajectories also change, and bit budgets differ across interventions.</figcaption></main><footer><a href="https://github.com/7116-byte/ComfyUI-AFKV">github.com/7116-byte/ComfyUI-AFKV</a><span>TECHNICAL REPORT &nbsp; · &nbsp; 11 &nbsp; / &nbsp; 16</span></footer></section>
+<section class="page"><header><b>AFKV</b><span>LOCAL PHASE &nbsp; / &nbsp; REV. 3</span></header><main class="new"><h2><span>11</span>P32 and local position phases</h2>
+<p class="lead">Two positions with similar image content can diverge after rotary position embedding (RoPE). Can we reduce this difference while estimating four-point coefficients and then restore the original position phases?</p>
+<h3>11.1  Using A as the local origin</h3>
+<p>Use the clockwise order in Figure 2. Let Kᵢ be the post-RoPE key at i, δᵢ its row and column displacement from A, and R(δ) the H3 spatial rotation. Retain a fraction α of the relative phase by rotating each key to an intermediate position before coding. A has zero displacement and keeps its original BF16 vector.</p>
+<div class="eq"><small>(10)</small>Uᵢ = R((α − 1) δᵢ) Kᵢ　　 i ∈ {A, B, C, D}<br>Û = F(U)　　 K̂ᵢ = R((1 − α) δᵢ) Ûᵢ</div>
+<p>F includes prediction from (2), group quantization and reconstruction. Setting α = 1 gives K32. P32 uses α = 1/2. The second rotation restores the spatial phase while leaving quantization error in the output. Attention receives reconstructed BF16 keys with unchanged queries and values.</p>
+<figure><svg role="img" aria-label="Halve the phase spacing around a shared anchor, reconstruct and restore the original phase" viewBox="0 0 640 130" xmlns="http://www.w3.org/2000/svg" font-family="Microsoft YaHei, Arial, sans-serif" font-size="12" fill="#244451">
+<defs><g id="block"><rect x="0" y="0" width="108" height="70" stroke="#7a939d" stroke-dasharray="4 3" fill="none"/><rect x="-4" y="-4" width="8" height="8" rx="1" fill="#984515"/><text x="-14" y="-6">A</text></g><g id="point"><circle r="4.5" fill="#006c66"/></g><g id="arrow" stroke="#66838f" stroke-width="1.5" fill="none"><path d="M0 0 h73 m-7 -5 l7 5 -7 5"/></g></defs>
+<g transform="translate(36 22)"><use href="#block"/><path d="M0 0H108V70H0Z" stroke="#006c66" fill="none"/><use href="#point" x="108"/><use href="#point" x="108" y="70"/><use href="#point" y="70"/><text x="116" y="4">B</text><text x="116" y="74">C</text><text x="-17" y="74">D</text></g>
+<g transform="translate(266 22)"><use href="#block"/><rect width="54" height="35" fill="#d4eeeb" stroke="#006c66"/><use href="#point" x="54"/><use href="#point" x="54" y="35"/><use href="#point" y="35"/><text x="61" y="5">B</text><text x="61" y="40">C</text><text x="-17" y="40">D</text></g>
+<g transform="translate(496 22)"><use href="#block"/><path d="M0 0H108V70H0Z" stroke="#006c66" fill="none"/><use href="#point" x="108"/><use href="#point" x="108" y="70"/><use href="#point" y="70"/><text x="116" y="4">B</text><text x="116" y="74">C</text><text x="-17" y="74">D</text></g>
+<use href="#arrow" x="166" y="59"/><use href="#arrow" x="396" y="59"/><g text-anchor="middle"><text x="202" y="47">Halve offsets</text><text x="433" y="47">Rotate back</text><text x="90" y="119">Original phase</text><text x="320" y="119">Quantize at half spacing</text><text x="550" y="119">Restored phase</text></g></svg>
+<figcaption>Figure 6. Positions show relative coordinates for the rotation angles. The image grid, token count and attention span stay fixed.</figcaption></figure>
+<div class="duo"><div><strong>Independent axes</strong><br>B adjusts columns, D adjusts rows and C adjusts both. Only spatial channels rotate. Time channels and channels outside RoPE are unaffected by the phase adjustment.</div><div><strong>A 4K example</strong><br>Grid coordinates on the 128 × 128 lattice are 0.25 apart. For a pair with frequency ω, P32 rotates by −0.125ω and adds 0.125ω after reconstruction.</div></div>
+<h3>11.2  Two coefficient budgets</h3>
+<p><b>P32.</b> Three 10-bit coefficients share FP16 steps in groups of 16, 32 and 32 channels. The cost for three positions is 30 + 16 × (1/16 + 1/32 + 1/32) = 32 bits per channel. Grid and model frequencies supply a shared rotation table per layout. One Triton kernel adjusts phase, reconstructs four points and restores phase.</p>
+<p><b>K20.</b> The phase stays unchanged. Sample a query every 16 target positions and select a step using (4). Three 6-bit coefficients and amortized step indices cost 20 bits. Both methods keep one setting across 50 layers and six sampling steps.</p>
+<div class="callout"><b>Budget and storage.</b> Including an uncompressed 16-bit anchor gives theoretical averages of 9 bits for K20 and 12 bits for P32. H3 reconstructs keys at each layer without storing a compressed packet. The lossless anchor formula in Section 3 applies to Qwen reference caching.</div></main><footer><a href="https://github.com/7116-byte/ComfyUI-AFKV">github.com/7116-byte/ComfyUI-AFKV</a><span>TECHNICAL REPORT &nbsp; · &nbsp; 12 &nbsp; / &nbsp; 16</span></footer></section>
+<section class="page"><header><b>AFKV</b><span>PAIRED RENDERS &nbsp; / &nbsp; REV. 3</span></header><main class="new"><h2><span>12</span>Six methods on matched 4K images</h2>
+<p class="lead">We reran all six methods with identical prompt conditions for the four subjects and eight seeds in Table 8. A supplementary lynx image tests the effect of subject weights. We decoded 54 new candidate latents and nine stored native latents with the same VAE, saving 63 PNGs.</p>
+<h3>12.1  Matched inputs</h3>
+<p>We fixed H3 Image INT8 ConvRot weights, native V, Euler, the simple scheduler and six steps. Each subject’s two seeds ran the methods in reverse order of one another. S20 uses A as its baseline and a three-point sine spanning π. Q20 retains one quarter of the local phase with K20. Highlighted rows are the two H3 modes in 2.3.0.</p>
+<table class="compact"><thead><tr><th>Method</th><th>Time (s) ↓</th><th>MiB ↓</th><th>MAE % ↓</th><th>SSIM ↑</th><th>PSNR ↑</th><th>Contour ↑</th><th>Corners % ↑</th></tr></thead><tbody>
+<tr><td>INT8C</td><td>42.633</td><td>15690.2</td><td>4.324</td><td>0.8430</td><td>22.11</td><td>79.34</td><td>77.400</td></tr>
+<tr class="hi"><td>K20</td><td>42.597</td><td>15726.4</td><td>3.656</td><td>0.8694</td><td>23.13</td><td>81.84</td><td>82.185</td></tr>
+<tr><td>S20</td><td>42.540</td><td>15718.9</td><td>4.032</td><td>0.8509</td><td>23.16</td><td>80.69</td><td>80.785</td></tr>
+<tr><td>Q20</td><td>42.647</td><td>15697.1</td><td>4.588</td><td>0.8351</td><td>22.13</td><td>78.72</td><td>76.445</td></tr>
+<tr><td>K32</td><td>42.435</td><td>15718.4</td><td>4.321</td><td>0.8441</td><td>22.55</td><td>79.68</td><td>78.970</td></tr>
+<tr class="hi"><td>P32</td><td>42.443</td><td>15733.6</td><td>3.817</td><td>0.8596</td><td>22.78</td><td>81.17</td><td>80.985</td></tr>
+</tbody></table>
+<figcaption>Table 10. Equal means over eight inputs. MAE is mean absolute RGB error divided by 255 as a percentage. SSIM uses 7 × 7 windows. We averaged per-image PSNR in dB. Contours use (9) and corners an 8-pixel threshold. The quality reference is native KV at the same seed.</figcaption>
+<h3>12.2  Mean changes and paired wins</h3>
+<p><b>K20 versus INT8C.</b> Mean MAE fell by 15.43% and the contour score rose by 2.50 points. Each metric favored K20 in seven of eight pairs. K20 also led on mean SSIM and corner retention. S20 had the highest mean PSNR, illustrating how metrics respond differently to large local errors.</p>
+<p><b>P32 versus K32.</b> Mean MAE fell by 11.68%, with four wins in eight pairs. Mean contour score rose by 1.49 points, with five wins. Mean render time differed by just 0.008 s. Gains from phase adjustment were concentrated in some subjects.</p>
+<h3>12.3  Time and total GPU memory</h3>
+<p>On a 16 GB RTX 5070 Ti, render time sums sampling, VAE decoding, RGB conversion and PNG writing. It excludes loading, process changes and warm-up. For each image we took the higher NVML peak across sampling and decoding, then averaged across images. The median polling interval was about 25 ms. Readings include other processes.</p>
+<p>Mean times spanned 0.212 s. Mean board peaks for K20 and P32 were 36.1 and 43.4 MiB above INT8C. At each seed, all six methods had identical peak PyTorch allocation during sampling. One timing per configuration cannot establish consistent speed or memory gains.</p></main><footer><a href="https://github.com/7116-byte/ComfyUI-AFKV">github.com/7116-byte/ComfyUI-AFKV</a><span>TECHNICAL REPORT &nbsp; · &nbsp; 13 &nbsp; / &nbsp; 16</span></footer></section>
+<section class="page"><header><b>AFKV</b><span>SENSITIVITY &nbsp; / &nbsp; REV. 3</span></header><main class="new"><h2><span>13</span>Subject weighting and local structure</h2>
+<h3>13.1  When does the ranking change?</h3>
+<table class="compact"><thead><tr><th>Subject</th><th>INT8C</th><th>K20</th><th>S20</th><th>Q20</th><th>K32</th><th>P32</th></tr></thead><tbody>
+<tr><td>Porcelain</td><td>4.608</td><td>4.213</td><td>3.829</td><td>3.756</td><td>4.831</td><td>3.542</td></tr>
+<tr><td>Mountains</td><td>2.904</td><td>2.382</td><td>2.448</td><td>4.008</td><td>2.730</td><td>2.662</td></tr>
+<tr><td>Portrait</td><td>1.888</td><td>1.817</td><td>1.617</td><td>1.607</td><td>1.383</td><td>1.791</td></tr>
+<tr><td>Rainy street</td><td>7.895</td><td>6.214</td><td>8.234</td><td>8.979</td><td>8.341</td><td>7.271</td></tr>
+<tr><td>Lynx (extra)</td><td>3.609</td><td>4.648</td><td>2.800</td><td>3.649</td><td>4.996</td><td>3.393</td></tr>
+</tbody></table>
+<figcaption>Table 11. Mean RGB MAE within each subject, in percent. Lower is better. The first four rows each have two seeds, the last only one. P32 leads on porcelain, K32 on portraits and K20 on mountains and rainy streets.</figcaption>
+<p>Removing the porcelain images used for parameter selection left six inputs. K20 still led with 3.471% MAE and 82.52 contour points. These images had been inspected earlier, so the rerun cannot serve as an independent test set.</p>
+<p>With the lynx included and all nine images weighted equally, K20 and P32 had MAE of 3.7666% and 3.7695%. Giving each subject 20% instead put P32 first on MAE (3.732%) and S20 first on contours (82.27 points). The single lynx’s weight rose from 1/9 to 1/5. Its result provides little evidence about animals in general.</p>
+<h3>13.2  Contour matching in fixed windows</h3>
+<table class="compact"><thead><tr><th>Region</th><th>INT8C</th><th>K20</th><th>S20</th><th>Q20</th><th>K32</th><th>P32</th></tr></thead><tbody>
+<tr><td>Rooftop pipe 370105</td><td>77.87</td><td>69.29</td><td>67.82</td><td>56.97</td><td>52.91</td><td>57.45</td></tr>
+<tr><td>Bookstore sign 370106</td><td>42.95</td><td>77.62</td><td>44.02</td><td>46.55</td><td>54.32</td><td>54.23</td></tr>
+<tr><td>Reflection 370102</td><td>82.81</td><td>86.22</td><td>77.69</td><td>86.21</td><td>77.19</td><td>79.51</td></tr>
+<tr><td>Foreground rock 370102</td><td>86.92</td><td>94.60</td><td>90.86</td><td>89.45</td><td>91.70</td><td>90.54</td></tr>
+</tbody></table>
+<figcaption>Table 12. Contour scores in four selected windows. Higher is better. We extracted edges separately at three scales after cropping the originals. Roof and sign windows measure 1280 × 864 pixels each, mountain windows 512 × 512. Local scores do not enter the full-image mean.</figcaption>
+<p>K20 led on the sign, lake and rock. It beat Q20 by only about 0.01 points on the lake. INT8C led on the roof. Surrounding textures also contribute, so these scores cannot determine whether a pipe is present or the text is correct.</p>
+<div class="callout"><b>Release verification.</b> We checked 15 real slices per mode against the experimental kernels. All 503,316,480 BF16 image key elements matched bit for bit in the 2.3.0 Triton implementation. We then reran mountain seed 370102 and street seed 370106 in both modes with the released node. Each render had 300 interventions. All four final latent SHA-256 hashes matched the benchmark records.</div></main><footer><a href="https://github.com/7116-byte/ComfyUI-AFKV">github.com/7116-byte/ComfyUI-AFKV</a><span>TECHNICAL REPORT &nbsp; · &nbsp; 14 &nbsp; / &nbsp; 16</span></footer></section>
+<section class="page"><header><b>AFKV</b><span>DISCUSSION &nbsp; / &nbsp; REV. 3</span></header><main class="new final"><h2><span>14</span>Validation, limitations and conclusions</h2>
+<h3>14.1  Reversible coding and lossy reconstruction</h3>
+<p>We checked all 65,536 BF16 bit patterns through the anchor codec in PyTorch on CPU and CUDA. Real slices and boundary vectors compared Triton with PyTorch, covering signed zeros, empty exception streams and both fallbacks. Only the anchor round-trips bit for bit. The other three points remain lossy, and special values may still disrupt later arithmetic.</p>
+<p>We paired K20 and K32 with INT8C values in 1024 text-to-image runs for MOSS, Qwen Image 2.1 and Krea2, plus Qwen with two references. Versions 2.2.0 and 2.1.0 produced byte-identical latents and PNGs in eight matched tests. None of the three text-to-image workflows created a persistent cache.</p>
+<h3>14.2  Scope of the findings</h3>
+<p><b>Storage.</b> In the Qwen two-reference task, K20 saved 28.43 MiB of persistent cache relative to all-INT8C. Changing only the anchor encoding preserved same-mode outputs. One pair of references on one GPU gives limited evidence about speed on other workloads.</p>
+<p><b>Numerical error.</b> Channel rotation reduced the peak-to-RMS ratio in these slices. Spatial prediction improved difference resolution when a large shared component coincided with small local changes. K20 reconstructed adjacent differences better than the FP8 controls in Table 6, but INT8C had lower overall error. Larger spatial changes reduced the benefit of prediction.</p>
+<p><b>Image fidelity.</b> K20 scored above INT8C on contours in seven of eight pairs, with a large contribution from one street image. P32 improved on K32 on average at the same coefficient budget, but lost ground on portraits. Contours include textures and shadows. They cannot judge semantics or aesthetics. The experiments do not isolate the anchor as the sole cause of the full-image gains.</p>
+<h3>14.3  Materials and verification</h3>
+<p class="fine"><a href="https://github.com/7116-byte/ComfyUI-AFKV/tree/v2.3.0">ComfyUI-AFKV v2.3.0</a> provides the H3 Image node, workflows, measurements and spatial scoring tools. Run <code>python paper/verify.py</code> to recompute the statistics. <a href="https://github.com/7116-byte/ComfyUI-AFKV/releases/tag/report-v3">Seven full images for mountain seed 370102</a> are available separately. Other full images, feature tensors and model weights are excluded. The project account publishes this report. AI tools assisted with writing, data preparation and code verification.</p>
+<h3>References</h3><ol class="refs">
+<li>Z. Liu et al. KIVI: A Tuning-Free Asymmetric 2bit Quantization for KV Cache. <i>ICML</i>, 2024. <a href="https://proceedings.mlr.press/v235/liu24bz.html">PMLR 235, 32332–32344</a>.</li>
+<li>S. Ashkboos et al. QuaRot: Outlier-Free 4-Bit Inference in Rotated LLMs. 2024. <a href="https://arxiv.org/abs/2404.00456">arXiv:2404.00456</a>.</li>
+<li>T. Zhu, S. Zhang, J. Shao and Y. Tang. KV-Edit: Training-Free Image Editing for Precise Background Preservation. 2025. <a href="https://arxiv.org/abs/2502.17363">arXiv:2502.17363</a>.</li>
+<li>T. Dao et al. FlashAttention: Fast and Memory-Efficient Exact Attention with IO-Awareness. 2022. <a href="https://arxiv.org/abs/2205.14135">arXiv:2205.14135</a>.</li>
+<li>P. Micikevicius et al. FP8 Formats for Deep Learning. 2022. <a href="https://arxiv.org/abs/2209.05433">arXiv:2209.05433</a>.</li></ol></main><footer><a href="https://github.com/7116-byte/ComfyUI-AFKV">github.com/7116-byte/ComfyUI-AFKV</a><span>TECHNICAL REPORT &nbsp; · &nbsp; 15 &nbsp; / &nbsp; 16</span></footer></section>
+<section class="page"><header><b>AFKV</b><span>WORKED EXAMPLE &nbsp; / &nbsp; REV. 3</span></header><main class="new appendix"><h2><span>A</span>One tile, from signal to stored codes</h2>
+<p>Take one channel of a 2 × 2 tile. Repeat it across all 128 channels and set every query to one. This gives every channel equal weight. Run <code>python paper/trace_tile.py</code> on CPU to check the numbers below with the plugin’s PyTorch implementation.</p>
+<div class="duo"><div><strong>Spatial order</strong><br>A = 32.00 &#160; &#160; B = 32.50<br>D = 32.25 &#160; &#160; C = 33.00</div><div><strong>What moves into the residuals?</strong><br>The common offset of 32 lives in A. Predicting from A leaves horizontal and vertical changes of 0.5 and 0.25. A correction captures the remaining diagonal change.</div></div>
+<h3>A.1  Why K20 corrects the diagonal last</h3>
+<p>Compute p and q by (3). Their decoded values sum to 0.7265625. The decoder will therefore predict C as 32.7265625. The encoder uses that same prediction to compute the correction r = 0.2734375. Using the original differences would give r = 0.25 and let the first two rounding errors propagate.</p>
+<div class="eq"><small>p</small>0.5 → 31 × (1/64) = 0.484375<br><small>q</small>0.25 → 31 × (1/128) = 0.2421875<br><small>r</small>0.2734375 → 31 × (9/1024) = 0.2724609375</div>
+<p>All three codes are 31, yet the three reconstructed changes differ. The group step sets their units. Before BF16 rounding, B, D and C are 32.484375, 32.2421875 and 32.9990234375. All round back to their inputs here. The coefficients have already lost precision. Other tiles need not round back exactly.</p>
+<h3>A.2  What the query weights protect</h3>
+<p>For a single query, a key error ε changes its attention logit by Q·ε / √128. Errors of equal size can matter very differently. Squaring this change and ignoring cross-channel terms gives the mean-square weights in (4), up to a common factor. K20 tests nine step candidates per group. A large query component gives the corresponding channel more influence over that choice.</p>
+<h3>A.3  When shrinking the local phase can hurt</h3>
+<p>For two unit vectors with angle θ, their distance is 2|sin(θ/2)|. Suppose a spatial RoPE pair adds 0.25 radians of relative phase. With identical content vectors, P32 changes the distance from 0.249349 to 0.124919 during coding. If the content angle is −0.25 radians, the original rotation cancels it exactly. Halving that rotation increases the distance from zero to 0.124919.</p>
+<div class="callout"><b>What this example predicts.</b> A smaller phase difference can shrink or enlarge a residual. The inverse rotation restores the positional convention but leaves any quantization error. Attention, later layers and denoising steps propagate these errors. This is why we also measure image deviation and contour agreement at fixed seeds.</div></main><footer><a href="https://github.com/7116-byte/ComfyUI-AFKV">github.com/7116-byte/ComfyUI-AFKV</a><span>TECHNICAL REPORT &nbsp; · &nbsp; 16 &nbsp; / &nbsp; 16</span></footer></section>
+</body></html>

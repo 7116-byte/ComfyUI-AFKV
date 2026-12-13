@@ -13,3 +13,4 @@ __pycache__/
 *.zip
 Thumbs.db
 .DS_Store
+/h3-output/

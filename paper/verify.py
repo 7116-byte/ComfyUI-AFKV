@@ -1,5 +1,6 @@
 """Recompute the AFKV technical report tables. Standard library only."""
 import csv
+import re
 from pathlib import Path
 from statistics import mean, median
 
@@ -89,10 +90,33 @@ def check():
     print("\nRelease records: 8 matching PNGs and 12 matching latent hashes.")
 
 
+def check_editions():
+    """Compare the numerical body and equations of both HTML editions."""
+    def content(lang):
+        html = (DATA.parent / f"AFKV.{lang}.html").read_text(encoding="utf8")
+        assert html.count('<section class="page">') == 16
+        assert html.count('<figure') == 6
+        tables = re.findall(r"<tbody>(.*?)</tbody>", html, re.S)
+        assert len(tables) == 12
+        cells = []
+        for table in tables:
+            for row in re.findall(r"<tr[^>]*>(.*?)</tr>", table, re.S):
+                items = re.findall(r"<td>(.*?)</td>", row, re.S)
+                # Subject names change by language. Seeds and method numbers stay fixed.
+                cells.append([re.findall(r"[-+−]?[0-9]+(?:[,.][0-9]+)*%?", value) for value in items])
+        equations = re.findall(r'<div class="eq">(.*?)</div>', html, re.S)
+        assert len(equations) == 11
+        return cells, equations
+
+    assert content("en") == content("zh-CN")
+    print("Both editions agree on table values and equations.")
+
+
 if __name__ == "__main__":
     from verify_h3 import check_h3
     check()
     check_h3()
     from verify_six import check_six
     check_six()
+    check_editions()
     print("All checks passed on the supplied measurement tables.")

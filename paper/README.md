@@ -1,10 +1,54 @@
 # AFKV 论文与实验数据
 
-[中文 PDF](AFKV.zh-CN.pdf) · [可编辑 HTML](AFKV.zh-CN.html) · [论文数值复核](verify.py) · [CPU 编解码测试](../tests/test_codec.py)
+[English PDF](AFKV.en.pdf) · [English HTML](AFKV.en.html) · [中文 PDF](AFKV.zh-CN.pdf) · [中文 HTML](AFKV.zh-CN.html) · [论文数值复核](verify.py) · [CPU 编解码测试](../tests/test_codec.py)
 
-第 3 版技术报告随 ComfyUI-AFKV 2.3.0 发布，未经同行评审。[初版](https://github.com/7116-byte/ComfyUI-AFKV/blob/v2.2.0/paper/AFKV.zh-CN.pdf)记录千问双参考缓存与可逆锚点实验。[第 2 版](https://github.com/7116-byte/ComfyUI-AFKV/blob/93f2789062c663ec3e3968b575640849b16adaa6/paper/AFKV.zh-CN.pdf)加入 H3 切片、强信号干预、4K 成图和锚点消融。第 3 版新增 P32、六方案对照、题材敏感性与正式节点复核。
+第 3 版技术报告随 ComfyUI-AFKV 2.3.0 发布，未经同行评审。[初版](https://github.com/7116-byte/ComfyUI-AFKV/blob/v2.2.0/paper/AFKV.zh-CN.pdf)记录千问双参考缓存与可逆锚点实验。[第 2 版](https://github.com/7116-byte/ComfyUI-AFKV/blob/93f2789062c663ec3e3968b575640849b16adaa6/paper/AFKV.zh-CN.pdf)加入 H3 切片、强信号干预、4K 成图和锚点消融。第 3 版新增 P32、六方案对照、题材敏感性与正式节点复核。中英文版各 16 页，附录 A 演示如何从四个原值计算三个码字。
 
-HTML 包含公式和矢量图。请将其与同级的 `figures` 目录一起保存。使用带 Noto Sans SC 或微软雅黑的 Chrome 打开 HTML，选择 A4、100% 缩放、无页边距，启用背景图形并关闭浏览器页眉页脚。安装 Node.js、Playwright 和 Chrome 后也可在仓库根目录执行 `node paper/render.cjs`，覆盖同名 PDF。
+HTML 包含公式和矢量图。请将其与同级的 `figures` 目录一起保存。使用带 Noto Sans SC 或微软雅黑的 Chrome 打开 HTML，选择 A4、100% 缩放、无页边距，启用背景图形并关闭浏览器页眉页脚。安装 Node.js、Playwright 和 Chrome 后也可在仓库根目录执行 `node paper/render.cjs`，同时生成两版 PDF。也可在命令结尾加 `en` 或 `zh-CN` 单独生成一版。
+
+## Reproduction guide · 复现入口
+
+Use the repository root as your working directory. The plugin stays at 2.3.0. The scripts below run separately from the ComfyUI server. They do not register experimental modes in the UI.
+
+以下命令在仓库根目录运行。正式插件保持 2.3.0，实验对照只在独立脚本中运行，不加入工作流菜单。
+
+| Goal / 目标 | Command / 命令 | Requirements / 依赖 |
+|---|---|---|
+| Recompute tables and compare both editions · 复核数据与两版公式 | `python paper/verify.py` | Python 3.10+ |
+| Inspect the nine seeds and original order · 查看九个种子和顺序 | `python paper/replay_h3.py` | Python 3.10+ |
+| Follow Appendix A · 复算四点和相位例子 | `python paper/trace_tile.py` | CPU, PyTorch |
+| Check the codecs · 测试编解码 | `python -m unittest discover -s tests` | CPU, PyTorch |
+
+### Recompute image metrics without a model · 无模型复算成图指标
+
+Download the [original seven PNGs for mountain seed 370102](https://github.com/7116-byte/ComfyUI-AFKV/releases/download/report-v3/H3-370102-4K.zip) (196 MiB) into the repository root. The archive includes native KV as `OFF.png` and the six comparison images. The first command checks SHA-256 with the standard library. The optional second pass uses NumPy, SciPy, OpenCV, Numba and scikit-image to recompute RGB MAE, SSIM, PSNR, contour F1 and corner retention. It reads the archive into a temporary folder. Dependency versions can affect feature matching and floating-point results.
+
+把[山景 370102 原图包](https://github.com/7116-byte/ComfyUI-AFKV/releases/download/report-v3/H3-370102-4K.zip)放在仓库根目录。首条命令只校验七张原始 PNG 的哈希。安装 NumPy、SciPy、OpenCV、Numba、scikit-image 后，第二条命令解压到临时目录，复算像素误差、SSIM、PSNR、三尺度轮廓和角点保留率，并与逐图记录对比。不同依赖版本可能导致角点跟踪或浮点结果变化。
+
+```sh
+python paper/verify_sample.py H3-370102-4K.zip
+python paper/verify_sample.py H3-370102-4K.zip --score
+```
+
+### Render one case from weights · 从模型复跑单张 4K
+
+Use the ComfyUI Python environment with CUDA, Triton and locally installed H3 weights. Replace `/path/to/ComfyUI` with the folder containing `nodes.py` and `comfy/`. Paths for `--unet`, `--clip` and `--vae` are relative to the matching model directories. Defaults come from the [example](../examples/AFKV_H3_Image_4K.api.json). The measured system used ComfyUI 0.48.0, PyTorch 2.13.0+cu130, Triton 3.5.1 and DynamicVRAM. Omit `--dynamic-vram` if your ComfyUI build does not support that loader. Other installations can give different hashes or memory use.
+
+在装有 CUDA、Triton 和 H3 权重的 ComfyUI Python 环境运行。将示例路径替换为包含 `nodes.py` 的 ComfyUI 根目录。默认权重文件名取自 API 示例，可用 `--unet`、`--clip`、`--vae` 指定各模型目录下的相对路径。原实验使用 DynamicVRAM，环境不支持时可去掉对应参数。版本、加载策略、权重与计算精度变化均可能影响复现结果。
+
+```sh
+python paper/replay_h3.py --render --comfy-root /path/to/ComfyUI --dynamic-vram --seed 370102 --mode OFF
+python paper/replay_h3.py --render --comfy-root /path/to/ComfyUI --dynamic-vram --seed 370102 --mode K20
+python paper/spatial/score_pair.py h3-output/highlands_370102_OFF.png h3-output/highlands_370102_K20.png --rgb
+```
+
+Each invocation renders one image and writes a JSON record. Use a fresh `--out` directory for a repeat. The candidate hash covers the contiguous final latent bytes. OFF has no comparison hash. The [replay script](replay_h3.py) uses the released code for K20 and P32. The [research controls](h3_controls.py) implement INT8C, K32, S20 and Q20 for this 4K experiment. They reproduce the reconstruction arithmetic. They do not reproduce the original timing harness or its process isolation. No timing claims are based on this script.
+
+每次仅渲染一张，写入 PNG 和含潜变量 SHA-256 的 JSON。重复运行请换用新的 `--out` 目录。OFF 仅记录哈希。K20、P32 调用正式插件实现，其他四种方法调用研究用对照算子。它们只复现数值路径，不能用一次脚本耗时替代原实验的分段计时。S20 的三点正弦相隔 π/2，先量化 `(B+D)/2 − A`、`(B+D)/2 − C`、`(B−D)/2`，分组为 8、16、16 通道。Q20 编码时保留四分之一局部相位。K32 和 P32 共享四点公式，前者保持完整相位。
+
+We compared all six reconstructions with the original experimental kernels on 15 archived 4K key slices per method. All 90 comparisons were bitwise matches. We also reran S20 at seed 370102 through the new CLI and matched the original latent hash and decoded RGB pixels. The other CLI cases have not all been rerun. The released K20 and P32 node checks are recorded separately in [h3_release.json](data/h3_release.json).
+
+发布核验覆盖六种方法各 15 份真实切片，90 次对照逐位一致。新命令行工具另复跑了山景 370102 的 S20，最终潜变量哈希和 RGB 像素一致。未用新工具重跑全部 54 张，正式节点原有的四次采样核验另见[发布记录](data/h3_release.json)。
 
 ## 可独立核对的部分
 
@@ -77,7 +121,7 @@ python paper/spatial/pairing.py
 
 店招 OPEN 的字框在横坐标 [500, 1640)、纵坐标 [1620, 2240) 内提取。选择灰度低于 110、面积大于 500 像素且不触边的连通分量，宽度 25 至 164、高度 71 至 224 像素。按横坐标排序，对前四个字母取联合外接框。中心位移计算相对原生框的欧氏距离。局部 MAE 使用的小窗口为屋顶 (1760, 776, 200, 188) 和店招 (640, 1740, 480, 340)，依次为左上角坐标、宽和高。`dark_sky_pct` 为屋顶小窗口中灰度低于 140 的像素比例。
 
-本目录含[街景局部对比](figures/street.png)。未提供完整图像、特征张量、模型权重、全部六种方案的实验脚本或本地运行环境。复核表格不需要下载模型。使用自备图像或特征可以复用同一测量方法，绝对数值会随输入变化。
+本目录含[街景局部对比](figures/street.png)。另外提供山景 370102 的原生与六种候选输出。其余完整图像、原始特征张量、模型权重和本地运行环境不随包提供。复核表格不需要下载模型。使用自备图像或特征可以复用同一测量方法，绝对数值会随输入变化。
 
 ## 第 3 版新增的 H3 Image 复测
 
@@ -102,4 +146,4 @@ The [paired observations](data/paired.csv) compare three key codecs at fixed INT
 
 Revision 2 separates the H3 experiments from the reference-cache benchmark. On 15 slices from one 4K trajectory, K20 reduced the mean relative error of adjacent differences by 70.1% versus scaled E4M3FN. INT8C had lower overall key and difference errors than K20. In that revision, only K20 and INT8C were evaluated against native KV for the eight paired 4K renders. K20 improved the contour score in seven pairs, with a mean gain of 2.50 points on a 100-point scale. Excluding the largest gain left a 0.54-point average. The experiment does not establish that anchor preservation alone explains this difference.
 
-Use `python paper/run_slice.py` to test the synthetic example on a CUDA GPU with Triton. The optional file argument takes a torch-saved dictionary of image-only post-RoPE BF16 tensors named `k` and `q`, both of shape [heads, side², 128]. Use `python paper/spatial/score_pair.py native.png candidate.png` with NumPy, SciPy, OpenCV and Numba to score an unregistered pair. The package includes measured tables and a comparison crop. Full-resolution images, model weights and captured features are excluded.
+Use `python paper/run_slice.py` to test the synthetic example on a CUDA GPU with Triton. The optional file argument takes a torch-saved dictionary of image-only post-RoPE BF16 tensors named `k` and `q`, both of shape [heads, side², 128]. Use `python paper/spatial/score_pair.py native.png candidate.png` with NumPy, SciPy, OpenCV and Numba to score an unregistered pair. The package includes measured tables and a comparison crop. Seven full-resolution mountain images are available as a separate download. Other full images, model weights and captured features are excluded.
