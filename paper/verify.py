@@ -93,4 +93,6 @@ if __name__ == "__main__":
     from verify_h3 import check_h3
     check()
     check_h3()
+    from verify_six import check_six
+    check_six()
     print("All checks passed on the supplied measurement tables.")

@@ -268,12 +268,37 @@ class AFKVCompressionV2(io.ComfyNode):
         return io.NodeOutput(apply_modes(model, k, v))
 
 
+class AFKVH3Image(io.ComfyNode):
+    @classmethod
+    def define_schema(cls):
+        from .afkv.h3 import MODES
+        return io.Schema(
+            node_id="AFKVH3Image",
+            display_name="AFKV H3 Image",
+            category="model_patches/optimization",
+            description="MiniMax H3 Image · 仅重建目标图像 K。保留原始 V、文本及参考位置。已验证 4096 × 4096 BF16。",
+            inputs=[
+                io.Model.Input("model"),
+                io.Combo.Input("k", display_name="K", options=list(MODES), default="K20",
+                               tooltip="K20 加权直线，P32 半步长四点，OFF 移除 H3 补丁。"),
+            ],
+            outputs=[io.Model.Output(display_name="model")],
+        )
+
+    @classmethod
+    def execute(cls, model, k):
+        from .afkv.h3 import apply_h3
+        return io.NodeOutput(apply_h3(model, k))
+
+
 NODE_CLASS_MAPPINGS = {
+    "AFKVH3Image": AFKVH3Image,
     "AFKVCompressionV2": AFKVCompressionV2,
     "AFKVCompression": AFKVCompressionNode,
 }
 
 NODE_DISPLAY_NAME_MAPPINGS = {
+    "AFKVH3Image": "AFKV H3 Image",
     "AFKVCompressionV2": "AFKV Compression",
     "AFKVCompression": "AFKV Compression (Legacy 1.x)",
 }

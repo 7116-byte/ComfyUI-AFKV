@@ -6,7 +6,7 @@ authors:
   - name: "7116-byte"
     website: "https://github.com/7116-byte"
 repository-code: "https://github.com/7116-byte/ComfyUI-AFKV"
-version: "2.2.0"
+version: "2.3.0"
 date-released: 2026-12-13
 license: GPL-3.0-only
 preferred-citation:

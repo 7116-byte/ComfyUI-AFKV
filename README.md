@@ -1,8 +1,8 @@
-# ComfyUI-AFKV 2.2.0
+# ComfyUI-AFKV 2.3.0
 
 [中文论文 PDF](paper/AFKV.zh-CN.pdf) · [论文源码和实测数据](paper/README.md) · [English](README.en.md) · [GPL-3.0](LICENSE)
 
-AFKV 是面向扩散模型的 ComfyUI 节点。它用 2 × 2 图像邻域编码注意力键 K，保留一个可以精确还原的锚点，值 V 可以独立选择旋转量化。主要应用场景是千问 Image 2.1 的双图参考缓存。
+AFKV 是面向扩散模型的 ComfyUI 节点。它用 2 × 2 图像邻域编码注意力键 K，保留一个可以精确还原的锚点，值 V 可以独立选择旋转量化。可选 **AFKV Compression** 处理千问双图缓存或 1024 文生图，或用 **AFKV H3 Image** 对比 4K 图像 K 的两种重建方式。
 
 在 `ComfyUI/custom_nodes` 目录运行以下命令，重启后端并刷新页面。模型、VAE、文本编码器和参考图需自行准备。
 
@@ -10,19 +10,48 @@ AFKV 是面向扩散模型的 ComfyUI 节点。它用 2 × 2 图像邻域编码�
 git clone https://github.com/7116-byte/ComfyUI-AFKV.git
 ```
 
-在 ComfyUI 里搜索 **AFKV Compression**，将它接在模型加载器和采样器的 MODEL 端口之间。新节点只有 K 和 V 两个下拉框。默认 **K32 + INT8C**，自动选择计算后端，千问双图自动使用 Joined。
+使用千问、MOSS 或 Krea2 时，搜索 **AFKV Compression**，将它接在模型加载器和采样器的 MODEL 端口之间。这个节点有 K 和 V 两个下拉框。默认 **K32 + INT8C**，自动选择计算后端，千问双图自动使用 Joined。
 
 ```text
 加载扩散模型 ── MODEL ── AFKV Compression ── MODEL ── KSampler
 ```
 
-## 2.2 更新
+## 2.3 新增 MiniMax H3 Image
+
+在 ComfyUI 搜索 **AFKV H3 Image**（`AFKVH3Image`），把模型加载器的 MODEL 接入节点，再把节点输出接到 **BasicGuider** 和 **BasicScheduler**。可直接导入 [4K 文生图工作流](examples/AFKV_H3_Image_4K.json)，也可使用 [API 示例](examples/AFKV_H3_Image_4K.api.json)。按本地目录选择 H3 Image 权重、文本编码器和图像 VAE。需要支持 MiniMax H3 Image 的 ComfyUI。
+
+| K 选项 | 适用情况 |
+|---|---|
+| **K20**（默认） | 保持原空间相位，以查询加权的直线预测三个位置。原八组中，平均 RGB 误差最低，轮廓与角点保留最好。 |
+| **P32** | 暂时将 2 × 2 格内的相对空间相位减半，执行四点重建，再恢复原相位。可以固定种子与 K20 比较，尤其是瓷器等细节场景。 |
+| **OFF** | 移除本节点的补丁，作为同种子原生 KV 对照。 |
+
+只处理目标图像的 RoPE 后 K，保留左上角 BF16 锚点、Q、V、文本和参考位置。每层独立重建后交给原注意力算子，不保存跨步 KV。K20 / P32 的 20 / 32 位指每通道其余三点的合计预算，另计 16 位锚点。**H3 这条路径没有实测整卡显存节省。**
+
+已验证 H3 Image 4096 × 4096 文生图、单张、BF16、每头 128 维，50 层 × 6 步，CUDA + Triton。实现要求偶数行列的目标网格。P32 还需要受支持的 H3 空间 RoPE 布局。其他模型、已有的注意力覆盖、掩码或不兼容的张量会跳过处理。无可用 Triton 时采用 PyTorch，速度和舍入可能不同。本次不涵盖 H3 视频、参考编辑效果或其他分辨率的性能。
+
+### 4K 成图对照
+
+| 图像 K | 成图秒 ↓ | 整卡峰值 MiB ↓ | RGB MAE ↓ | SSIM ↑ | 轮廓分 ↑ |
+|---|---:|---:|---:|---:|---:|
+| INT8C | 42.633 | 15690.2 | 4.324% | 0.8430 | 79.34 |
+| **K20** | 42.597 | 15726.4 | 3.656% | 0.8694 | 81.84 |
+| K32 | 42.435 | 15718.4 | 4.321% | 0.8441 | 79.68 |
+| **P32** | 42.443 | 15733.6 | 3.817% | 0.8596 | 81.17 |
+
+四题材各两颗种子，以同种子原生 KV 成图为参照。表中 INT8C 与 K32 是实验对照。耗时为采样、解码、RGB 转换和 PNG 保存的合计，排除预热与加载。显存为各图 NVML 整卡峰值的平均。每个配置只跑一次，六种方案的成图时间均值最大相差 0.212 秒。
+
+K20 对 INT8C 有 7/8 组轮廓更高。P32 相对 K32 平均 MAE 降低 11.68%，逐图赢 4/8。另加单张猞猁后，K20 与 P32 九图平均 MAE 分别为 3.7666% 和 3.7695%。按五个题材等权时，P32 的 MAE 最低。小样本结果随题材权重而变，轮廓分不直接评价文字内容或美感。
+
+[六方案逐图数据](paper/data/h3_six.csv) · [局部窗口](paper/data/h3_windows.csv) · [方法与复核](paper/README.md)
+
+## 2.2 的千问缓存优化
 
 - **千问 2.1 双图参考**使用 K32 或 K20 时，自动无损打包参考缓存中的 BF16 锚点。无需增加节点或调整工作流。本机测试两档均比 2.1.0 同档少用约 **140 MiB** 缓存。
 - **保真范围**仅限锚点打包。原四点系数、步长、V 量化和注意力计算保持原样。K32 和 K20 对其余三点的量化仍有损。延续 2.1 的 K20 Triton 编码优化和双图延迟解码。
-- **文生图**不写入参考缓存，无法获得这部分节省。以速度为主时，建议先试 **OFF + OFF**。H3 仅做过独立实验，插件未加入 H3 支持。
+- **文生图**不写入参考缓存，无法获得这部分节省。以速度为主时，建议先试 **OFF + OFF**。
 
-## 选择档位
+## AFKV Compression 的档位
 
 | 档位 | K | V | 每个数的平均位宽¹ | 编码方式 |
 |---|:---:|:---:|---:|---|
@@ -38,7 +67,7 @@ git clone https://github.com/7116-byte/ComfyUI-AFKV.git
 - 双图参考优先保真可先试 **K32 + INT8C**，显存紧张可选 **K20 + INT8C**。需要更小的缓存可尝试 INT4C。建议固定种子比较画面变化。
 - 后端按可用性选择 Triton 或 PyTorch。K20 只在编码时从对应的图像 Q 计算权重，解码无需保留 Q。
 
-## 支持范围与工作流
+## AFKV Compression 的 1024 工作流
 
 已验证的目标是 CUDA 推理、1024 × 1024、每头 128 维。非支持的尺寸、参考图组合、模型或冲突的注意力补丁可能使插件退回原生路径。首次运行可能需要编译 Triton 内核。
 
@@ -73,11 +102,11 @@ git clone https://github.com/7116-byte/ComfyUI-AFKV.git
 
 ## 安装与升级
 
-解压安装包，将 `ComfyUI-AFKV` 整个目录放入 `ComfyUI/custom_nodes`，只保留一份插件。更新后重启 ComfyUI 后端并刷新页面。2.0 和 2.1 工作流可直接使用，节点 ID 仍为 `AFKVCompressionV2`，输入为 `model`、`k`、`v`。从 1.x 升级并需要使用四点档位时，请替换旧节点或打开上面四份示例。
+解压安装包，将 `ComfyUI-AFKV` 整个目录放入 `ComfyUI/custom_nodes`，只保留一份插件。更新后重启 ComfyUI 后端并刷新页面。2.0 至 2.2 的原工作流可直接使用，节点 ID 仍为 `AFKVCompressionV2`，输入为 `model`、`k`、`v`。从 1.x 升级并需要使用四点档位时，请替换旧节点或打开上面四份示例。
 
 旧工作流的 `AFKVCompression` 继续按原有选项运行，界面标为 **AFKV Compression (Legacy 1.x)**，默认在新建菜单隐藏。历史 Ultra、Max、Pro、SE 与新四档算法不同。详见[旧版文档](LEGACY.md)。
 
-## 同轮对照与复核
+## 千问双图对照与复核
 
 千问双图、V 固定 INT8C、同一对参考图、三个随机种子、每次 25 步。MAE 为相对同种子 BF16 KV 成图的 RGB 平均绝对偏差，按像素取值范围归一化。
 
@@ -87,4 +116,4 @@ git clone https://github.com/7116-byte/ComfyUI-AFKV.git
 | K20 | 2081.57 | 9481.46 | 14.299 秒 | 0.907% | 0.794% |
 | K32 | 2465.57 | 9868.84 | 14.339 秒 | 0.788% | 0.894% |
 
-首个种子显著抬高了 INT8C 的均值，后两颗种子 INT8C 的 MAE 都略低于 K20。数据仅覆盖一个场景。可在仓库根目录运行 `python paper/verify.py` 复算统计，或在已安装 PyTorch 的环境运行 `python tests/test_codec.py` 检查编解码。引用本项目时可使用 [CITATION.cff](CITATION.cff)。
+首个种子显著抬高了 INT8C 的均值，后两颗种子 INT8C 的 MAE 都略低于 K20。数据仅覆盖一个场景。可在仓库根目录运行 `python paper/verify.py` 复算统计，或在已安装 PyTorch 的环境运行 `python -m unittest discover -s tests` 检查编解码。引用本项目时可使用 [CITATION.cff](CITATION.cff)。

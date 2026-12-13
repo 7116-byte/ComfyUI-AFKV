@@ -2,17 +2,17 @@
 
 [中文 PDF](AFKV.zh-CN.pdf) · [可编辑 HTML](AFKV.zh-CN.html) · [论文数值复核](verify.py) · [CPU 编解码测试](../tests/test_codec.py)
 
-第 2 版技术报告以 ComfyUI-AFKV 2.2.0 为基线，未经同行评审。[初版论文](https://github.com/7116-byte/ComfyUI-AFKV/blob/v2.2.0/paper/AFKV.zh-CN.pdf)记录千问双参考缓存与可逆锚点实验。修订版加入 H3 量化切片、强信号干预、4K 成图及锚点消融。插件版本和节点行为保持不变。
+第 3 版技术报告随 ComfyUI-AFKV 2.3.0 发布，未经同行评审。[初版](https://github.com/7116-byte/ComfyUI-AFKV/blob/v2.2.0/paper/AFKV.zh-CN.pdf)记录千问双参考缓存与可逆锚点实验。[第 2 版](https://github.com/7116-byte/ComfyUI-AFKV/blob/93f2789062c663ec3e3968b575640849b16adaa6/paper/AFKV.zh-CN.pdf)加入 H3 切片、强信号干预、4K 成图和锚点消融。第 3 版新增 P32、六方案对照、题材敏感性与正式节点复核。
 
 HTML 包含公式和矢量图。请将其与同级的 `figures` 目录一起保存。使用带 Noto Sans SC 或微软雅黑的 Chrome 打开 HTML，选择 A4、100% 缩放、无页边距，启用背景图形并关闭浏览器页眉页脚。安装 Node.js、Playwright 和 Chrome 后也可在仓库根目录执行 `node paper/render.cjs`，覆盖同名 PDF。
 
 ## 可独立核对的部分
 
-在仓库根目录运行以下两条命令。第一条仅用 Python 标准库，第二条需 PyTorch。复核脚本从测量数据复算统计量，核对表 1 至 9 及图 4。像素级复测另需原图，方法见下文。
+在仓库根目录运行以下两条命令。第一条仅用 Python 标准库，第二条需 PyTorch。复核脚本从测量数据复算统计量，核对表 1 至 12 及图 4。像素级复测另需原图，方法见下文。
 
 ```sh
 python paper/verify.py
-python tests/test_codec.py
+python -m unittest discover -s tests
 ```
 
 | 数据文件 | 来源及字段说明 |
@@ -35,7 +35,7 @@ python tests/test_codec.py
 
 ## 第 2 版新增的 H3 实验
 
-第 6 至 10 节使用 MiniMax H3 Image 的独立实验适配器。它只改动 RoPE 后的图像 K，保留原始 V 和文本，注意力接收 BF16。K20 在原位置计算预测、量化和重建，INT8C 执行打包和解码。两者的执行路径不同。实验没有跨步复用的图像 KV 缓存，不能据此估计部署后的压缩容量或内核加速。H3 适配器未加入正式节点。
+第 6 至 10 节使用 MiniMax H3 Image 的独立实验适配器。它只改动 RoPE 后的图像 K，保留原始 V 和文本，注意力接收 BF16。K20 在原位置计算预测、量化和重建，INT8C 执行打包和解码。两者的执行路径不同。实验没有跨步复用的图像 KV 缓存，不能据此估计部署后的压缩容量或内核加速。2.3.0 在独立节点中提供 H3 Image K20、P32 和 OFF。
 
 **三种比较回答不同问题。** 旋转前后 INT8 的比较衡量共享量程利用率。FP8 与 K20 的比较衡量直接存值和空间预测的数值差异。成图对照只比较 K20 和 INT8C，各自以相同种子的原生 KV 图为参照。8 组中 K20 的多尺度轮廓分数有 7 组更高，平均高 2.50 分，去掉贡献最大的样本后高 0.54 分。这个小样本结果仍需独立验证。
 
@@ -58,7 +58,7 @@ python paper/run_slice.py my_slice.pt
 
 ### 从成图复核空间分数
 
-使用 H3 INT8 ConvRot 权重，Qwen3-VL 32B 文本编码器和 H3 VAE，Euler、simple、6 步。四条[提示词](data/h3_prompts.json)各用两个种子。集合含 8 张原生 KV 参照和 16 张候选图。只选取全层使用同一种方法的输出。每组的种子、提示词、模型权重和采样配置保持一致。仅山景、人像和街景六组采用相同计时流程。
+使用 H3 INT8 ConvRot 权重，Qwen3-VL 32B 文本编码器和 H3 VAE，Euler、simple、6 步。前四条[提示词](data/h3_prompts.json)各用两个种子。集合含 8 张原生 KV 参照和 16 张候选图。只选取全层使用同一种方法的输出。每组的种子、提示词、模型权重和采样配置保持一致。仅山景、人像和街景六组采用相同计时流程。
 
 以下命令需要 NumPy、SciPy、OpenCV 和 Numba。输入两张同尺寸 8 位 RGB 图，宽高均为 4 的倍数。每个尺度独立提取边缘并按方向和距离约束做一对一最大匹配。空间分数为三个尺度 F1 的算术均值乘 100，角点保留率另计。该过程不配准图像。[完整参数](spatial/protocol.json)包含平滑、阈值和跟踪约束。
 
@@ -77,12 +77,29 @@ python paper/spatial/pairing.py
 
 店招 OPEN 的字框在横坐标 [500, 1640)、纵坐标 [1620, 2240) 内提取。选择灰度低于 110、面积大于 500 像素且不触边的连通分量，宽度 25 至 164、高度 71 至 224 像素。按横坐标排序，对前四个字母取联合外接框。中心位移计算相对原生框的欧氏距离。局部 MAE 使用的小窗口为屋顶 (1760, 776, 200, 188) 和店招 (640, 1740, 480, 340)，依次为左上角坐标、宽和高。`dark_sky_pct` 为屋顶小窗口中灰度低于 140 的像素比例。
 
-本目录含[街景局部对比](figures/street.png)。未提供完整图像、特征张量、模型权重、H3 端到端采样适配器或本地运行环境。复核表格不需要下载模型。使用自备图像或特征可以复用同一测量方法，绝对数值会随输入变化。
+本目录含[街景局部对比](figures/street.png)。未提供完整图像、特征张量、模型权重、全部六种方案的实验脚本或本地运行环境。复核表格不需要下载模型。使用自备图像或特征可以复用同一测量方法，绝对数值会随输入变化。
+
+## 第 3 版新增的 H3 Image 复测
+
+第 11 至 13 节使用原四个题材各两颗种子，另加猞猁 370017。参照为归档的九份原生 BF16 KV 潜变量，本轮统一重新解码。六种路径均重新采样，V 固定原生。INT8C 和 K32 为基线，S20 在减去 A 后拟合跨度 π 的三点正弦，Q20 保留 1/4 的局部相位并使用 K20。P32 在四点编码前保留 1/2 的局部相位，并在重建后恢复。K20 直接使用原相位。
+
+在 [4K 示例](../examples/AFKV_H3_Image_4K.json) 中，选择本地 H3 Image INT8 ConvRot、Qwen3-VL 32B NVFP4 AWQ 与 H3 Image FP16 VAE 文件。用[提示词](data/h3_prompts.json)和逐图表的种子，固定 Euler、simple、6 步、denoise 1、批量 1。将 `AFKVH3Image` 依次设为 OFF、K20、P32 可对照三种输出。基准复用预先计算的提示条件，桌面工作流重新编码提示词，载入、显存管理和时间口径可能不同。六方案表记录实验实现的时间，正式节点的复跑只用于检查数值。
+
+| 文件 | 口径 |
+|---|---|
+| [54 条逐图记录](data/h3_six.csv) | `serial` 是全局次序，`position` 是该输入内的次序。`total_s = seconds + rgb_s + save_s`，依次为采样、VAE 解码含 RGB 转换、保存 PNG。解码在独立进程执行，`vae_s` 已计入 `rgb_s`。预热、模型加载和进程切换均排除。 |
+| [同一张表的显存和指标](data/h3_six.csv) | `peak_mib` 取 NVML 的采样与解码峰值较大者。`alloc_mib` 是采样阶段 PyTorch 分配峰值。MAE、潜变量相对 L2、`near8` 为百分数，三尺度 F1 和均值 `contour` 为百分制。SHA-256 分别对应参照 PNG、候选 PNG 和最终潜变量。既有结果对照列空白表示没有历史同配置数据。 |
+| [24 条局部记录](data/h3_windows.csv) | 四个历史窗口各六种配置。坐标原点为 4096 × 4096 原图左上角，在各裁切内独立评分。 |
+| [2.3.0 核验记录](data/h3_release.json) | 采样步号从 0 计数。两档各 15 份真实切片，每份 8 头 × 16384 位置 × 128 通道。另有两档各两次正式采样，核对最终潜变量的连续内存字节 SHA-256。 |
+
+运行 `python paper/verify.py` 可用标准库复算表格并检查记录间的一致性。[新增核验脚本](verify_six.py)分开报告原八组、去掉调参瓷器的六组、九图等权和五题材等权。另在本机安装目录从示例 API 的文本编码运行到 VAE 解码，山景 370102 的 K20 提示条件和潜变量与存档一致。按实验口径将 RGB 限制到 [0, 1]，乘 255 后取最近整数，4096 × 4096 图像的全部通道值一致。此项未比较 SaveImage 的 PNG 编码或元数据。核验哈希记录无需模型，重新测量图像或潜变量需要原始输入。原八组为既有样本，每个配置计时一次。局部窗口在观察历史差异后选定，不参与全图均值。
 
 ## English summary
 
+Revision 3 adds a local half-phase variant, P32, and compares six key reconstructions on the original eight inputs plus one supplementary lynx case. On the eight inputs, P32 reduced mean RGB MAE by 11.68% versus K32, with lower error in four pairs. K20 had the best mean MAE and contour score. Equal weighting of five topics shifts the MAE lead to P32. The released K20 and P32 node reproduced four recorded latent hashes. Full-frame timings come from the experimental harness.
+
 The [paired observations](data/paired.csv) compare three key codecs at fixed INT8C values, using one reference pair and three seeds. Run `python paper/verify.py` from the repository root to check the tables. The BF16 image reference was captured in a separate cached run. Model weights were kept at INT8 ConvRot throughout. Error is measured against same-seed BF16 KV images. Source images and model weights are excluded. With your own inputs you can reproduce the protocol and test sensitivity to content.
 
-Revision 2 separates the H3 experiments from the reference-cache benchmark. On 15 slices from one 4K trajectory, K20 reduced the mean relative error of adjacent differences by 70.1% versus scaled E4M3FN. INT8C had lower overall key and difference errors than K20. Only K20 and INT8C were evaluated against native KV for the eight paired 4K renders. K20 improved the contour score in seven pairs, with a mean gain of 2.50 points on a 100-point scale. Excluding the largest gain left a 0.54-point average. The experiment does not establish that anchor preservation alone explains this difference.
+Revision 2 separates the H3 experiments from the reference-cache benchmark. On 15 slices from one 4K trajectory, K20 reduced the mean relative error of adjacent differences by 70.1% versus scaled E4M3FN. INT8C had lower overall key and difference errors than K20. In that revision, only K20 and INT8C were evaluated against native KV for the eight paired 4K renders. K20 improved the contour score in seven pairs, with a mean gain of 2.50 points on a 100-point scale. Excluding the largest gain left a 0.54-point average. The experiment does not establish that anchor preservation alone explains this difference.
 
 Use `python paper/run_slice.py` to test the synthetic example on a CUDA GPU with Triton. The optional file argument takes a torch-saved dictionary of image-only post-RoPE BF16 tensors named `k` and `q`, both of shape [heads, side², 128]. Use `python paper/spatial/score_pair.py native.png candidate.png` with NumPy, SciPy, OpenCV and Numba to score an unregistered pair. The package includes measured tables and a comparison crop. Full-resolution images, model weights and captured features are excluded.

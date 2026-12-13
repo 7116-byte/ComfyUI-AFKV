@@ -1,0 +1,230 @@
+{
+  "version": "2.3.0",
+  "slices": [
+    {
+      "file": "s0_l0.pt",
+      "mode": "P32",
+      "n": 16777216,
+      "mismatch": 0
+    },
+    {
+      "file": "s0_l12.pt",
+      "mode": "P32",
+      "n": 16777216,
+      "mismatch": 0
+    },
+    {
+      "file": "s0_l25.pt",
+      "mode": "P32",
+      "n": 16777216,
+      "mismatch": 0
+    },
+    {
+      "file": "s0_l37.pt",
+      "mode": "P32",
+      "n": 16777216,
+      "mismatch": 0
+    },
+    {
+      "file": "s0_l49.pt",
+      "mode": "P32",
+      "n": 16777216,
+      "mismatch": 0
+    },
+    {
+      "file": "s2_l0.pt",
+      "mode": "P32",
+      "n": 16777216,
+      "mismatch": 0
+    },
+    {
+      "file": "s2_l12.pt",
+      "mode": "P32",
+      "n": 16777216,
+      "mismatch": 0
+    },
+    {
+      "file": "s2_l25.pt",
+      "mode": "P32",
+      "n": 16777216,
+      "mismatch": 0
+    },
+    {
+      "file": "s2_l37.pt",
+      "mode": "P32",
+      "n": 16777216,
+      "mismatch": 0
+    },
+    {
+      "file": "s2_l49.pt",
+      "mode": "P32",
+      "n": 16777216,
+      "mismatch": 0
+    },
+    {
+      "file": "s5_l0.pt",
+      "mode": "P32",
+      "n": 16777216,
+      "mismatch": 0
+    },
+    {
+      "file": "s5_l12.pt",
+      "mode": "P32",
+      "n": 16777216,
+      "mismatch": 0
+    },
+    {
+      "file": "s5_l25.pt",
+      "mode": "P32",
+      "n": 16777216,
+      "mismatch": 0
+    },
+    {
+      "file": "s5_l37.pt",
+      "mode": "P32",
+      "n": 16777216,
+      "mismatch": 0
+    },
+    {
+      "file": "s5_l49.pt",
+      "mode": "P32",
+      "n": 16777216,
+      "mismatch": 0
+    },
+    {
+      "file": "s0_l0.pt",
+      "mode": "K20",
+      "n": 16777216,
+      "mismatch": 0
+    },
+    {
+      "file": "s0_l12.pt",
+      "mode": "K20",
+      "n": 16777216,
+      "mismatch": 0
+    },
+    {
+      "file": "s0_l25.pt",
+      "mode": "K20",
+      "n": 16777216,
+      "mismatch": 0
+    },
+    {
+      "file": "s0_l37.pt",
+      "mode": "K20",
+      "n": 16777216,
+      "mismatch": 0
+    },
+    {
+      "file": "s0_l49.pt",
+      "mode": "K20",
+      "n": 16777216,
+      "mismatch": 0
+    },
+    {
+      "file": "s2_l0.pt",
+      "mode": "K20",
+      "n": 16777216,
+      "mismatch": 0
+    },
+    {
+      "file": "s2_l12.pt",
+      "mode": "K20",
+      "n": 16777216,
+      "mismatch": 0
+    },
+    {
+      "file": "s2_l25.pt",
+      "mode": "K20",
+      "n": 16777216,
+      "mismatch": 0
+    },
+    {
+      "file": "s2_l37.pt",
+      "mode": "K20",
+      "n": 16777216,
+      "mismatch": 0
+    },
+    {
+      "file": "s2_l49.pt",
+      "mode": "K20",
+      "n": 16777216,
+      "mismatch": 0
+    },
+    {
+      "file": "s5_l0.pt",
+      "mode": "K20",
+      "n": 16777216,
+      "mismatch": 0
+    },
+    {
+      "file": "s5_l12.pt",
+      "mode": "K20",
+      "n": 16777216,
+      "mismatch": 0
+    },
+    {
+      "file": "s5_l25.pt",
+      "mode": "K20",
+      "n": 16777216,
+      "mismatch": 0
+    },
+    {
+      "file": "s5_l37.pt",
+      "mode": "K20",
+      "n": 16777216,
+      "mismatch": 0
+    },
+    {
+      "file": "s5_l49.pt",
+      "mode": "K20",
+      "n": 16777216,
+      "mismatch": 0
+    }
+  ],
+  "sampler": [
+    {
+      "scene": "highlands",
+      "seed": 370102,
+      "mode": "K20",
+      "calls": 300,
+      "engine": "Triton",
+      "latent_sha256": "25d86f184a6c04a0b0ae172310c019802ad110d50ccc276774bc698fd5204dcd"
+    },
+    {
+      "scene": "highlands",
+      "seed": 370102,
+      "mode": "P32",
+      "calls": 300,
+      "engine": "Triton",
+      "latent_sha256": "b155f4661d1181b1398d2ac6a505a400f60bfad734b6311bc194e81499b6f3ac"
+    },
+    {
+      "scene": "street",
+      "seed": 370106,
+      "mode": "K20",
+      "calls": 300,
+      "engine": "Triton",
+      "latent_sha256": "0563c256c2293e375e89cacdb073b3b69d197707861fabe873d29936f3730e01"
+    },
+    {
+      "scene": "street",
+      "seed": 370106,
+      "mode": "P32",
+      "calls": 300,
+      "engine": "Triton",
+      "latent_sha256": "1867c8e47f3860597dce5db15183c7316105886a2e51a6980b61a3e92b061d76"
+    }
+  ],
+  "workflow": {
+    "scene": "highlands",
+    "seed": 370102,
+    "mode": "K20",
+    "rgb_conversion": "rint(clip(rgb,0,1)*255)",
+    "text_equal": true,
+    "calls": 300,
+    "latent": "25d86f184a6c04a0b0ae172310c019802ad110d50ccc276774bc698fd5204dcd",
+    "latent_match": true,
+    "differing_channels": 0
+  }
+}
