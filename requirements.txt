@@ -1,0 +1,8 @@
+# ComfyUI-AFKV dependencies
+# PyTorch (>=2.4) is provided by the ComfyUI Python environment.
+# Triton is optional: when installed and verified at startup on CUDA, ComfyUI-AFKV
+# automatically activates its fused Blackwell/CUDA Triton kernels; otherwise it
+# transparently falls back to the verified PyTorch reference backend.
+torch>=2.4.0
+triton>=3.0.0; platform_system == "Linux"
+triton-windows>=3.0.0; platform_system == "Windows"

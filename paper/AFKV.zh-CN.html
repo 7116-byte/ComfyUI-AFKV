@@ -1,0 +1,154 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="UTF-8">
+<meta name="author" content="7116-byte">
+<title>AFKV | 扩散模型参考图缓存的四点 K 量化与无损锚点编码</title>
+<style>
+@page{size:A4;margin:0}*{box-sizing:border-box}
+:root{--ink:#112938;--teal:#006c66;--mid:#486475;--line:#cad8da;--pale:#eff6f5;--rust:#984515}
+body{margin:0;font-family:"Noto Sans SC","Microsoft YaHei","PingFang SC",sans-serif;background:#e7edef;color:var(--ink);font-size:10.6pt;line-height:1.72;font-weight:400;font-variant-numeric:tabular-nums;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.page{position:relative;width:210mm;height:297mm;margin:18px auto;padding:15mm 19mm 17mm;background:white;break-after:page}
+.page:last-child{break-after:auto}header,footer{display:flex;justify-content:space-between;align-items:center;color:var(--mid);font:600 9pt Arial,sans-serif;letter-spacing:.09em}
+header{padding-bottom:3mm;border-bottom:1px solid var(--line);margin-bottom:7mm}
+header b{font-size:12pt;letter-spacing:.14em;color:var(--teal)}
+footer{position:absolute;bottom:11mm;left:19mm;right:19mm;border-top:1px solid var(--line);padding-top:3mm;font-size:8.4pt;font-weight:400;letter-spacing:.045em}
+a{color:var(--teal);text-decoration:none}footer a{color:var(--mid)}
+h1,h2,h3{margin:0;font-weight:700;line-height:1.32;letter-spacing:-.015em}
+h1{font-size:23.2pt;margin:3mm 0 2mm}h2{font-size:19.5pt;margin:0 0 5mm}h3{font-size:12.6pt;margin:5mm 0 2mm;color:var(--teal)}
+h2 span{font:700 13pt Arial;color:var(--teal);margin-right:3mm}
+p{margin:2.5mm 0;text-align:justify}strong,b{font-weight:700}
+.kicker{font:700 9pt Arial;color:var(--teal);letter-spacing:.14em}
+.subtitle{font:italic 12.7pt/1.4 Georgia,serif;color:var(--mid);margin:3mm 0}
+.author{display:flex;justify-content:space-between;border-bottom:1px solid var(--line);padding:2mm 0 4mm;color:var(--mid);font-size:9.3pt}
+.abstract{font-size:10.3pt;line-height:1.78}.note,figcaption{font-size:9.2pt;line-height:1.62;color:var(--mid);margin-top:2mm}
+.eq{background:var(--pale);border-left:3px solid var(--teal);font:italic 12.3pt/1.58 Cambria,Georgia,serif;padding:3mm 5mm;margin:3mm 0}
+.eq small{float:right;font:9pt Arial;color:var(--mid);padding-top:1.5mm}
+table{border-collapse:collapse;width:100%;font-size:9.7pt;margin:3mm 0 2mm;line-height:1.4}
+th,td{text-align:right;border-bottom:1px solid var(--line);padding:2.2mm 2mm;white-space:nowrap}
+th{font-size:9pt;font-weight:600;color:var(--mid);border-top:1.5px solid var(--ink);background:#f6f9f9}td:first-child,th:first-child{text-align:left}
+tr:last-child td{border-bottom:1.2px solid var(--mid)}tr.hi td{background:var(--pale);color:var(--teal);font-weight:600}
+figure{margin:4mm 0}.bar{display:grid;grid-template-columns:30mm 1fr 25mm;align-items:center;gap:2mm;font:10.4pt Arial;margin:2.8mm 0}
+.bar span{text-align:right}.rail{height:4mm;background:#ebf1f2}.rail i{display:block;height:100%;background:var(--teal)}
+.tiled{display:grid;grid-template-columns:50mm 1fr;gap:6mm;align-items:center;background:var(--pale);padding:3mm 5mm}
+.tiled p{font-size:10pt}.refs{padding-left:0;list-style:none;counter-reset:src;font:10pt/1.5 Georgia,serif}
+.refs li{counter-increment:src;margin:2.5mm 0;padding-left:9mm;position:relative}
+.refs li:before{content:"[" counter(src) "]";position:absolute;left:0;color:var(--teal);font:bold 10pt Arial}
+.refs a{font:9pt Arial}.small td,.small th{padding:1.65mm 1.5mm}
+.fine{font-size:9.8pt}.mark{color:var(--teal)}code{font:9.5pt Consolas,monospace}
+@media print{body{background:white}.page{margin:0}}
+</style></head><body><section class="page"><header><b>AFKV</b><span>REFERENCE-IMAGE CACHE &nbsp; / &nbsp; 2.2.0</span></header><main><div class="kicker">SYSTEMS &amp; QUANTIZATION &nbsp; / &nbsp; TECHNICAL REPORT</div>
+<h1>AFKV：扩散模型参考图缓存的<br>四点 K 量化与无损锚点编码</h1>
+<div class="subtitle">AFKV: Four-Point Key Quantization and Lossless Anchor Coding<br>for Reference-Image Caches in Diffusion Transformers</div>
+<div class="author"><b>7116-byte</b><span>ComfyUI-AFKV 2.2.0　·　2026 年 12 月 13 日　·　技术报告，未经同行评审</span></div>
+<h3>摘要</h3>
+<p class="abstract">在参考图条件可跨去噪步复用的扩散模型中，缓存键和值可以避免重复计算，代价是长期占用显存。我们考察值已用旋转 INT8 量化时，键的二维空间结构还能带来多少容量收益。具体地，将 2 × 2 邻域中的一个点作为精确锚点，其余三点用对角差分或查询加权预测编码，并对 BF16 锚点进行可逆的指数分组打包。</p>
+<p class="abstract">在 RTX 5070 Ti 上的千问 Image 2.1 双参考图试验中，两档平均每个 K 元素占 10.903 和 7.903 位。两者均比原先直接保存 BF16 锚点少用 140.43 MiB，八组同档升级对照的成图逐字节一致。以 K、V 均采用 INT8C 为基准，K20 组合的缓存额外缩小 1.35%。三颗种子中，K20 的平均像素偏差低于 INT8C，但其中两颗种子反而略高。两者平均采样耗时仅差 0.003 秒。</p>
+<figure>
+<div class="bar">BF16 / BF16<div class="rail"><i style="width:100%;background:#8297a3"></i></div><span>4,126.00</span></div>
+<div class="bar">K32 / INT8C<div class="rail"><i style="width:59.757%"></i></div><span>2,465.57</span></div>
+<div class="bar">INT8C / INT8C<div class="rail"><i style="width:51.14%;background:#465e72"></i></div><span>2,110.00</span></div>
+<div class="bar">K20 / INT8C<div class="rail"><i style="width:50.45%"></i></div><span>2,081.57</span></div>
+<figcaption>图 1　两张参考图的持久缓存总量（MiB），从零起绘，含 30 MiB 文本。BF16 来自既有驻留对照，其余三组为本次同轮实测。所有组使用相同的量化模型权重。</figcaption>
+</figure>
+<h3>研究范围</h3>
+<p>本文分别测量成图与 BF16 参照的距离、打包环节新增的误差及完整采样的代价。对于三个纯文生图工作流，插件没有可复用的参考缓存，本文只检查升级一致性。</p>
+<p>本文还给出由格式决定的上限。在上述双图配置中，保持三点系数、缩放和指数短码的位宽不变，即使完全消除例外，K20 相对 INT8C 的缓存优势也不会超过 40 MiB。由此可以估算继续压缩锚点的剩余空间。</p><p class="note"><b>关键词</b>　扩散 Transformer　／　参考图缓存　／　空间预测　／　BF16　／　低比特量化</p></main><footer><a href="https://github.com/7116-byte/ComfyUI-AFKV">github.com/7116-byte/ComfyUI-AFKV</a><span>TECHNICAL REPORT &nbsp; · &nbsp; 01 &nbsp; / &nbsp; 07</span></footer></section>
+<section class="page"><header><b>AFKV</b><span>REFERENCE-IMAGE CACHE &nbsp; / &nbsp; 2.2.0</span></header><main><h2><span>01</span>参考前缀与四点表示</h2>
+<p>单头查询记作 <i>Q</i>，<i>K</i> 和 <i>V</i> 包含文本、参考图和目标图。仅量化参考图部分。</p>
+<div class="eq"><small>(1)</small>O = softmax(QKᵀ / √d) V,　d = 128</div>
+<p>双图任务首次按层写入参考前缀，每步目标查询均要访问它。25 步、32 层对应 32 次按层写入和 800 次按层解码。缓存省去前缀重算，解码成本仍随步数增长。</p>
+<h3>1.1　与已有工作的关系</h3>
+<p>KIVI [1] 在语言模型中为 K、V 选择不同的量化维度。QuaRot [2] 用旋转变换缓和异常值。本文的 INT8C 对照使用头内两组 64 维归一化 Walsh–Hadamard 变换，随后每 128 维共用一个 FP16 步长。该对照仅实现局部变换，未复现 QuaRot 的全模型方案。</p>
+<p>KV-Edit [3] 在图像编辑中利用背景 KV 保持一致性。本文考察另一种复用方式，即已确定的参考图前缀在同一采样过程中的存储成本。FlashAttention [4] 对存储层次读写的分析也提示，量化有效载荷变小后仍须测量实际运行时间。</p>
+<h3>1.2　把 64 × 64 网格划成 1,024 个邻域</h3>
+<figure class="tiled">
+<svg viewBox="0 0 178 134" width="100%" xmlns="http://www.w3.org/2000/svg">
+<g stroke="#698e92" stroke-width="1.5" fill="none"><path d="M39 24 H139 V110 H39 Z"/><path d="M39 24 L139 110 M139 24 L39 110" stroke-dasharray="5 4"/></g>
+<g fill="#fff" stroke="#006c66" stroke-width="1.5"><circle cx="39" cy="24" r="19" fill="#006c66"/><circle cx="139" cy="24" r="19"/><circle cx="139" cy="110" r="19"/><circle cx="39" cy="110" r="19"/></g>
+<g text-anchor="middle" font-size="18" font-family="Arial" fill="#113446"><text x="39" y="30" fill="white">A</text><text x="139" y="30">B</text><text x="139" y="116">C</text><text x="39" y="116">D</text></g></svg>
+<div><b>图 2　按空间位置确定点序</b>
+<p>从左上角 A 开始，顺时针依次为 B、C、D。每个点是一个头上的 128 维向量，以下公式逐通道计算。A 的每一位都能恢复。只要邻点之间存在相关性，预测差值就可能比原值更便于量化。</p></div>
+</figure>
+<h3>1.3　K32 的对角差分与误差补偿</h3>
+<p>以带帽符号表示量化后恢复的系数。先得到 p̂ 和 q̂，计算 r 时补入 p 的舍入误差，使 B、D 共享的中点不直接继承这项误差。</p>
+<div class="eq"><small>(2)</small>p = (C − A) / 2,　q = (B − D) / 2<br>r = (B + D − A − C) / 2 + (p − p̂)<br>Ĉ = A + 2p̂,　B̂ = A + p̂ + r̂ + q̂,　D̂ = A + p̂ + r̂ − q̂</div>
+<p class="note">p、q、r 以 16、32、32 通道分组。三个 10 位有符号码加上摊销的 FP16 步长，共用 30 + 16 × (1/16 + 1/32 + 1/32) = 32 位。预算不含 A。</p></main><footer><a href="https://github.com/7116-byte/ComfyUI-AFKV">github.com/7116-byte/ComfyUI-AFKV</a><span>TECHNICAL REPORT &nbsp; · &nbsp; 02 &nbsp; / &nbsp; 07</span></footer></section>
+<section class="page"><header><b>AFKV</b><span>REFERENCE-IMAGE CACHE &nbsp; / &nbsp; 2.2.0</span></header><main><h2><span>02</span>查询加权预测与可逆打包</h2>
+<h3>2.1　K20 的局部线性预测</h3>
+<p>先分别用 A 预测右邻 B 和下邻 D，再用两项<strong>已解码</strong>的差分预测 C。这样编码器和解码器对第三点使用相同的基准。若无量化误差，式 (2) 和式 (3) 都逐点恢复原值，无需假定四点共面。</p>
+<div class="eq"><small>(3)</small>p = B − A,　q = D − A,　r = C − (A + p̂ + q̂)<br>B̂ = A + p̂,　D̂ = A + q̂,　Ĉ = A + p̂ + q̂ + r̂</div>
+<p>令 <i>x</i> 为目标值，<i>b</i> 为该项的预测基准。每隔 16 个参考图位置取一行查询，得到每通道均方值 <i>w</i>。对每个分组 G，给定候选步长 s，按下式选取损失最低的一项。R 表示转回 BF16 时的舍入。</p>
+<div class="eq"><small>(4)</small>zᵢ(s) = clip(round((xᵢ − bᵢ) / s), −32, 31)<br>L(s) = ∑ᵢ∈G wᵢ [R(bᵢ + szᵢ(s)) − xᵢ]²</div>
+<p>权重相当于只保留查询二阶矩的对角项。参考查询不能完整代表后续各步的目标查询，损失也未包含 softmax 或 V。它是低成本的局部近似。每组从极值估计初始索引，按偏移 0、−1、1 至 7 搜索，索引截断到 0 至 255。</p>
+<p>设组内差值为 u = x − b。先将 max(−min(u)/32, max(u)/31) 转成 FP16。用其位模式减 0x1400 后右移 6 位，得到初始索引。解码索引 j 时，把 0x1400 + 64j 按 FP16 位模式读回，因而无需保存步长表。</p><p>三项使用 16、8、16 通道分组，每个系数占 6 位，步长索引占 8 位。摊到一个通道的三个点，共 18 + 8 × (1/16 + 1/8 + 1/16) = 20 位。解码只使用系数与索引。</p>
+<h3>2.2　锚点的自适应指数编码</h3>
+<p>一个 BF16 数包含 1 位符号、8 位指数和 7 位尾数。每 128 个分量共享一个指数上界 t。取原始指数的最大值 h 和四舍五入均值 m，在 h 与 min(h, m + j)（j 取 1 至 4）之中选择让区间 [t − 6, t] 覆盖最多分量的候选。并列时保留较早的候选。</p>
+<figure>
+<div style="display:flex;height:10mm;align-items:center;text-align:center;font-size:9pt;color:white;font-weight:600"><div style="background:#146c67;width:49%;padding:2.1mm">符号与尾数　128 B</div><div style="background:#395b72;width:24%;padding:2.1mm">短码　48 B</div><div style="background:#637c8b;width:13%;padding:2.1mm">头　4 B</div><div style="background:#9b521f;width:14%;padding:2.1mm">例外　e B</div></div>
+<figcaption>图 3　一个锚点向量的逻辑组成，宽度示意。32 位头部由 8 位上界和 24 位例外序列偏移组成。实际实现分开存放主体、头部和例外序列。</figcaption>
+</figure>
+<p>区间内指数 E 保存为 t − E，取值 0 至 6。其余位置写入 7，并按通道顺序追加原始指数。解码时按例外标记的前缀和寻址，符号、尾数始终原样保留。因此特殊值和带符号零也能逐位还原。该性质仅覆盖锚点。</p></main><footer><a href="https://github.com/7116-byte/ComfyUI-AFKV">github.com/7116-byte/ComfyUI-AFKV</a><span>TECHNICAL REPORT &nbsp; · &nbsp; 03 &nbsp; / &nbsp; 07</span></footer></section>
+<section class="page"><header><b>AFKV</b><span>REFERENCE-IMAGE CACHE &nbsp; / &nbsp; 2.2.0</span></header><main><h2><span>03</span>压缩收益的边界</h2>
+<h3>3.1　K20 何时比 INT8C 更小</h3>
+<p>设 e 为每个 128 维锚点向量的平均例外个数，a 为每个锚点分量的平均位宽，b 为四点均摊后的每个 K 元素位宽。计入主体、头部、例外和步长，未计入显存分配器对齐，得到</p>
+<div class="eq"><small>(5)</small>a = 8(176 + 4 + e) / 128 = 11.25 + e / 16<br>b₂₀ = (20 + a) / 4 = 7.8125 + e / 64<br>b₃₂ = (32 + a) / 4 = 10.8125 + e / 64</div>
+<p>INT8C 含步长共 8 + 16/128 = 8.125 位。故 K20 占用更少的充要条件是 <b>e &lt; 20</b>。若单包的例外序列超过 24 位偏移范围，或平均每组超过 44 个例外，编码器尝试固定 14 位格式。无法逐位恢复时保留 16 位。这两种回退分别让 K20 占 8.5 和 9 位。混用格式时应比较实际总字节数。</p>
+<h3>3.2　两个参考前缀的容量上限</h3>
+<p>本例 K 有 2 × 4,096 × 32 × 32 × 128 = 2³⁰ 个元素。平均每减少 1 位，就少存 128 MiB。因此固定 V 和文本时，K20 相比 INT8C 的净节省量为</p>
+<div class="eq"><small>(6)</small>ΔM = 128 (8.125 − b₂₀) = 40 − 2e　 MiB</div>
+<p>实测 a = 11.61149，即每组平均 5.784 个例外，代入式 (6) 得 28.43 MiB。即使例外全部消失，最多也只能省 40 MiB。这个上限来自当前短码及三点预算，不能外推至其他压缩格式。K32 即使没有例外，仍比 INT8C 多占 344 MiB。</p>
+<h3>3.3　为什么选择三位短码</h3>
+<table><thead><tr><th>锚点来源</th><th>切片数</th><th>2 位</th><th>3 位</th><th>4 位</th><th>5 位</th></tr></thead>
+<tbody><tr><td>Krea2 文生图</td><td>9</td><td>12.757</td><td><b>11.603</b></td><td>12.260</td><td>13.250</td></tr>
+<tr><td>MOSS 文生图</td><td>9</td><td>12.848</td><td><b>11.727</b></td><td>12.268</td><td>13.250</td></tr>
+<tr><td>千问文生图</td><td>9</td><td>13.082</td><td><b>11.641</b></td><td>12.252</td><td>13.250</td></tr>
+<tr class="hi"><td>千问参考图</td><td>3</td><td>13.023</td><td>11.625</td><td>12.252</td><td>13.250</td></tr></tbody></table>
+<figcaption>表 1　逐切片等权平均，每个锚点分量的总位数。每种短码都预留一个例外标记。三位格式做了实际打包，其余按例外计数估算。此表来自局部样本，与整轮双图的 11.611 位统计范围不同。</figcaption>
+<p class="fine">二位短码减少一个固定比特，却只能覆盖三个连续指数，额外例外抵消了节省。四位和五位短码减少了例外，固定开销随之上升。三个文生图模型只用于分析数据分布，实际文生图路径没有持久化这些锚点。</p></main><footer><a href="https://github.com/7116-byte/ComfyUI-AFKV">github.com/7116-byte/ComfyUI-AFKV</a><span>TECHNICAL REPORT &nbsp; · &nbsp; 04 &nbsp; / &nbsp; 07</span></footer></section>
+<section class="page"><header><b>AFKV</b><span>REFERENCE-IMAGE CACHE &nbsp; / &nbsp; 2.2.0</span></header><main><h2><span>04</span>同轮对照与成像偏差</h2>
+<h3>4.1　控制变量和测量方式</h3>
+<p>在 RTX 5070 Ti 16 GB 上使用 ComfyUI 0.48.0、PyTorch 2.13.0+cu130 和 Triton 3.5.1。千问 Image 2.1 权重固定为 INT8 ConvRot。两张 1024 × 1024 参考图分别提供人物与物件，输出为同分辨率的单张合成图。Euler 采样 25 步，simple 调度，CFG 为 1，去噪强度为 1。</p>
+<p>令 I、L、S 依次表示 INT8C、K20、K32。V 固定 INT8C。种子 20261212、20261213、20261214 的执行顺序依次为 ILS、LSI、SIL。每组先预热一步，正式计时仅包含采样，排除模型加载、提示编码、VAE 解码和文件写入。每组均记录到 24 次缓存命中。</p>
+<p>对照图采用同种子、同输入条件的既有 BF16 KV 驻留测试输出。六张四点成图均与该批次相应量化档的 PNG 逐字节相同。读取 RGB 并除以 255 后计算逐通道平均绝对偏差（MAE），以及 scikit-image 的结构相似度（SSIM，data_range = 1，channel_axis = −1）。</p>
+<h3>4.2　同一对参考图，三个种子</h3>
+<table><thead><tr><th>K 档位</th><th>缓存 MiB</th><th>分配峰值 MiB</th><th>采样秒</th><th>MAE ↓</th><th>SSIM ↑</th></tr></thead>
+<tbody><tr><td>INT8C</td><td>2,110.00</td><td>9,581.97</td><td>14.296</td><td>2.321%</td><td>0.9104</td></tr><tr class="hi"><td>K20</td><td>2,081.57</td><td>9,481.46</td><td>14.299</td><td>0.907%</td><td>0.9606</td></tr><tr><td>K32</td><td>2,465.57</td><td>9,868.84</td><td>14.339</td><td>0.788%</td><td>0.9683</td></tr></tbody></table>
+<figcaption>表 2　各列均为三次的算术平均。分配峰值取 PyTorch 已分配字节。MAE 是像素取值范围的百分比。三组共用相同权重、V 编码和参考条件，比较的是完整插件配置。</figcaption>
+<table class="small"><thead><tr><th>种子</th><th>INT8C 的 MAE</th><th>K20 的 MAE</th><th>K32 的 MAE</th><th>最小 MAE</th></tr></thead><tbody><tr><td>20261212</td><td>5.6395%</td><td>1.3613%</td><td>1.0007%</td><td>K32</td></tr><tr><td>20261213</td><td>0.5369%</td><td>0.5647%</td><td>0.4707%</td><td>K32</td></tr><tr><td>20261214</td><td>0.7859%</td><td>0.7943%</td><td>0.8938%</td><td>INT8C</td></tr></tbody></table>
+<figcaption>表 3　同种子相对 BF16 KV 的成图偏差。数值越小表示越接近指定参照，不能直接解释为主观画质更高。</figcaption>
+<h3>4.3　读数与不确定性</h3>
+<p>K20 与 INT8C 的平均耗时只差 0.003 秒。第一颗种子中，INT8C 偏差较大，显著拉高了均值。另两颗种子中，INT8C 的 MAE 均低于 K20。按 INT8C、K20、K32 的顺序，中位 MAE 分别为 0.786%、0.794%、0.894%，排序与均值相反。</p>
+<p>更换种子只能反映同一场景的采样变化。所有配置共享一对参考图和一条提示，不能将九次采样当作九个独立内容样本。每个配置、种子只测一次，计时差没有独立重复支撑。</p></main><footer><a href="https://github.com/7116-byte/ComfyUI-AFKV">github.com/7116-byte/ComfyUI-AFKV</a><span>TECHNICAL REPORT &nbsp; · &nbsp; 05 &nbsp; / &nbsp; 07</span></footer></section>
+<section class="page"><header><b>AFKV</b><span>REFERENCE-IMAGE CACHE &nbsp; / &nbsp; 2.2.0</span></header><main><h2><span>05</span>拆开测量存储、解码与成图</h2>
+<h3>5.1　单独改变锚点格式</h3>
+<p>为隔离新格式的影响，在另一轮试验中固定同一颗种子、同档系数、缩放信息和 V。先运行原始 16 位锚点版本 A，再连续运行两次自适应版本 B，最后重新运行 A。每次均为 25 步。两档各四次的同档最终潜变量哈希完全一致。</p>
+<table><thead><tr><th>K 与锚点</th><th>K 位宽</th><th>总缓存 MiB</th><th>分配峰值 MiB</th><th>采样秒</th></tr></thead><tbody>
+<tr><td>K32　原始</td><td>12.000</td><td>2,606.00</td><td>10,006.15</td><td>13.867</td></tr>
+<tr class="hi"><td>K32　自适应</td><td>10.903</td><td>2,465.57</td><td>9,868.86</td><td>13.905</td></tr>
+<tr><td>K20　原始</td><td>9.000</td><td>2,222.00</td><td>9,620.93</td><td>13.900</td></tr>
+<tr class="hi"><td>K20　自适应</td><td>7.903</td><td>2,081.57</td><td>9,481.48</td><td>13.947</td></tr>
+</tbody></table>
+<figcaption>表 4　锚点消融。采样时间为两次均值，分配峰值取两次最大值。绝对时间只在本表内部比较。两档的缓存降幅相同，因为被替换的锚点张量相同。</figcaption>
+<p>实测缓存减少 140.43 MiB，PyTorch 分配峰值分别降低 137.29 和 139.45 MiB。时间分别增加约 0.28% 和 0.34%。编码阶段需统计例外数量并同步，解码需要按通道恢复指数。上述样本量不足以证实小幅时间变化可重复。</p>
+<h3>5.2　为什么更短的编码没有稳定加速</h3>
+<p>当前实现先还原参考 K，再与当前图像的 K、V 一起交给注意力算子。在更早的直接读取实验中，内核按查询分块，多块查询可能反复还原相同的 K。还要维护在线归一化和 V 的坐标变换。该实验在 2.0 的原始锚点格式上进行，未进入 2.2.0。</p>
+<table class="small"><thead><tr><th>原型</th><th>还原后计算 / 秒</th><th>直接读取 / 秒</th><th>耗时变化</th><th>分配峰值减少</th></tr></thead><tbody>
+<tr><td>K32</td><td>14.034</td><td>18.734</td><td>+33.5%</td><td>70.67 MiB</td></tr>
+<tr><td>K20</td><td>13.919</td><td>18.903</td><td>+35.8%</td><td>65.42 MiB</td></tr></tbody></table>
+<figcaption>表 5　每档直接读取一次，对照两次。相对原路径的成图 MAE 为 5.63% 和 6.16%。运算顺序和 V 的还原时机均有变化，不能将成图差异归因于锚点。</figcaption>
+<h3>5.3　实际峰值为什么不同于缓存容量</h3>
+<p>表 2 中 K20 与双 INT8C 的持久缓存相差 28.43 MiB，PyTorch 分配峰值却相差 100.51 MiB。四点路径会把参考解码推迟至目标投影完成，临时张量的存活区间也在变化。因此，整体峰值差不能全算作压缩格式的收益。</p></main><footer><a href="https://github.com/7116-byte/ComfyUI-AFKV">github.com/7116-byte/ComfyUI-AFKV</a><span>TECHNICAL REPORT &nbsp; · &nbsp; 06 &nbsp; / &nbsp; 07</span></footer></section>
+<section class="page"><header><b>AFKV</b><span>REFERENCE-IMAGE CACHE &nbsp; / &nbsp; 2.2.0</span></header><main><h2><span>06</span>验证、局限与结论</h2>
+<h3>6.1　验证层次</h3>
+<p><b>位级还原。</b> 依次将全部 65,536 种 BF16 位模式嵌入测试向量，在 CPU 和 CUDA 上检查 PyTorch 的锚点编解码。另用真实切片和边界向量核对 Triton 及 PyTorch，覆盖带符号零、空例外序列、14 位和 16 位回退。位级测试不保证特殊值参与后续算术仍然有效。</p>
+<p><b>版本回归。</b> 在 MOSS、千问 Image 2.1 和 Krea2 的 1024 文生图，以及千问双图参考生成中，分别测试 K20、K32 配合 INT8C V。2.2.0 与 2.1.0 同种子的八组潜变量哈希均一致，PNG 文件逐字节相同。三个文生图工作流的持久缓存均为零。</p>
+<h3>6.2　适用边界与结论</h3>
+<p>最直接的收益是缩小能复用的参考前缀，保留已有四点量化档的输出。若目标是减少容量，K20 是更有竞争力的候选。若业务成本集中在单次大幅成图偏差，K32 在本例中最坏 MAE 较小，但需要更多缓存。这项观察仍需在独立参考图和不同任务上验证。</p>
+<p>本研究使用一块 GPU 和一组双图内容，模型权重也已量化。BF16 指 KV 参照精度。当前证据无法支持跨模型稳定提速，无法证明主观画质排名，也没有验证其他分辨率、长视频或大批量下的效果。后续应优先测量缓存不足导致重算或卸载的工作流。</p>
+<h3>6.3　材料与复核</h3>
+<p class="fine">仓库 <a href="https://github.com/7116-byte/ComfyUI-AFKV/tree/v2.2.0">7116-byte/ComfyUI-AFKV · v2.2.0</a> 提供源码、示例工作流、逐次指标及数值复核脚本。运行 <code>python paper/verify.py</code> 可重算表格与容量边界。原始参考图片和模型权重不随仓库分发，无法仅凭公开文件逐像素复现本次成图。本文由项目账号发布，写作、数据整理和代码验证使用了 AI 辅助。</p>
+<p class="fine">对照工作流可更换自有参考图，逐一运行各档。若测试环境用双 OFF 自动禁用了缓存，需单独记录为逐步重算的基线。比较同驻留条件下的速度前，应先核对缓存字节数和命中次数。</p><h3>参考文献</h3>
+<ol class="refs">
+<li>Z. Liu et al. KIVI: A Tuning-Free Asymmetric 2bit Quantization for KV Cache. <i>ICML</i>, 2024. <a href="https://proceedings.mlr.press/v235/liu24bz.html">PMLR 235, 32332–32344</a>.</li>
+<li>S. Ashkboos et al. QuaRot: Outlier-Free 4-Bit Inference in Rotated LLMs. 2024. <a href="https://arxiv.org/abs/2404.00456">arXiv:2404.00456</a>.</li>
+<li>T. Zhu, S. Zhang, J. Shao and Y. Tang. KV-Edit: Training-Free Image Editing for Precise Background Preservation. 2025. <a href="https://arxiv.org/abs/2502.17363">arXiv:2502.17363</a>.</li>
+<li>T. Dao et al. FlashAttention: Fast and Memory-Efficient Exact Attention with IO-Awareness. 2022. <a href="https://arxiv.org/abs/2205.14135">arXiv:2205.14135</a>.</li>
+</ol></main><footer><a href="https://github.com/7116-byte/ComfyUI-AFKV">github.com/7116-byte/ComfyUI-AFKV</a><span>TECHNICAL REPORT &nbsp; · &nbsp; 07 &nbsp; / &nbsp; 07</span></footer></section></body></html>

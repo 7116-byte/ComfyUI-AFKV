@@ -1,0 +1,21 @@
+"""ComfyUI-AFKV internal package."""
+
+from .specs import (
+    AFKVConfig,
+    BACKEND_OPTIONS,
+    COMPRESSION_SCOPE_OPTIONS,
+    K_COMPRESSION_OPTIONS,
+    OFFICIAL_TIERS,
+    TIER_LAYOUTS,
+    V_QUANTIZATION_OPTIONS,
+)
+
+__all__ = [
+    "AFKVConfig",
+    "BACKEND_OPTIONS",
+    "COMPRESSION_SCOPE_OPTIONS",
+    "K_COMPRESSION_OPTIONS",
+    "OFFICIAL_TIERS",
+    "TIER_LAYOUTS",
+    "V_QUANTIZATION_OPTIONS",
+]

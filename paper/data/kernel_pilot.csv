@@ -1,0 +1,5 @@
+mode,path,n,seconds_mean,time_change_pct,pytorch_peak_mib,cache_mib,mae_2_0_pct
+K32,joined,2,14.0342,0.0,10083.82,2606.0,0.0
+K32,direct,1,18.7342,33.4896,10013.15,2606.0,5.634687
+K20,joined,2,13.9194,0.0,9687.07,2222.0,0.0
+K20,direct,1,18.9027,35.8011,9621.65,2222.0,6.161899
