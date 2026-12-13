@@ -87,8 +87,10 @@ def check():
     full = [r for r in release if int(r["steps"]) > 2]
     assert len(full) == 8 and all(r["png_equal"] == "True" for r in full)
     print("\nRelease records: 8 matching PNGs and 12 matching latent hashes.")
-    print("Checks passed. This program checks published measurements only.")
 
 
 if __name__ == "__main__":
+    from verify_h3 import check_h3
     check()
+    check_h3()
+    print("All checks passed on the supplied measurement tables.")
