@@ -1,4 +1,4 @@
-# ComfyUI-AFKV 2.3.0
+# ComfyUI-AFKV 2.4.0
 
 [中文](README.md) · [English paper (PDF)](paper/AFKV.en.pdf) · [中文论文 PDF](paper/AFKV.zh-CN.pdf) · [Data and methods](paper/README.md) · [GPL-3.0](LICENSE)
 
@@ -8,7 +8,11 @@ AFKV compresses image attention keys on 2 × 2 neighborhoods. It preserves the u
 
 Clone this repository into `ComfyUI/custom_nodes` and restart the backend. Connect **AFKV Compression** between the diffusion model loader and the sampler. Try the [two-reference workflow](examples/AFKV2_qwen21_2ref.json) with your own images and locally installed weights. Select the correct model, text encoder and VAE filenames in the loaders. The [requirements](requirements.txt) list dependencies. The implementation supports PyTorch and uses Triton on compatible GPUs.
 
-The default is **K32 + INT8C**. Try **K20 + INT8C** to reduce cache size. Setting both selectors to **OFF** restores the model's native behavior. The two-reference path uses the Qwen Image 2.1 implementation with 1024 × 1024 inputs. The MOSS, Qwen and Krea2 text-to-image workflows have no persistent reference cache.
+The default is **K32 + INT8C**. Try **K20 + INT8C** to reduce cache size. Setting both selectors to **OFF** restores the model's native behavior. The current node reads each image grid independently from MOSS, Qwen Image 2.1, Krea2 and MiniMax H3 Image. K20, K32 and P32 preserve unpaired boundary keys on odd grids. ConvRot acts on individual tokens. Resolution depends on the underlying model, VAE and available memory. Legacy 1.x workflows retain their original limits.
+
+With one or more Qwen 2.1 references, only reference KV is quantized. Mixed aspect ratios are supported. The plugin reuses the compressed prefix when available and quantizes reference positions on each step if caching is disabled or the slot exceeds the memory budget. Text-to-image workflows quantize the current image on each step.
+
+For H3 Image, **AFKV Compression** controls K and V independently on target positions. **AFKV H3 Image** keeps V intact and offers K20 and P32. Only P32 applies the half-phase adjustment.
 
 ## How AFKV represents four keys
 
@@ -64,7 +68,7 @@ Import the [4K workflow](examples/AFKV_H3_Image_4K.json) or the [API example](ex
 
 Both modes keep the top-left BF16 anchor and operate on post-RoPE target keys only. Queries, values, text and reference positions are preserved. H3 reconstructs keys on each call. It has no persistent compressed cache. The 20 or 32 bits cover three positions per channel before adding the 16-bit anchor.
 
-Tested on H3 Image text-to-image at 4096 × 4096, batch 1, BF16, 128 channels per head, 50 layers and six steps on CUDA with Triton. The target grid needs even dimensions. P32 requires compatible spatial RoPE. Unsupported layouts and existing attention overrides are skipped. The PyTorch fallback can differ in rounding and runtime. Video and editing quality are outside this evaluation.
+Tested on H3 Image text-to-image at 4096 × 4096, batch 1, BF16, 128 channels per head, 50 layers and six steps on CUDA with Triton. An unpaired final row or column keeps its original keys. P32 requires compatible spatial RoPE. Unsupported layouts and existing attention overrides are skipped. The PyTorch fallback can differ in rounding and runtime. Video and editing quality are outside this evaluation.
 
 Across eight paired renders, K20 reduced mean RGB MAE from 4.324% to 3.656% versus INT8C. Mean contour score rose from 79.34 to 81.84. P32 reduced mean MAE from 4.321% to 3.817% versus K32, winning four of eight pairs. After adding one lynx image, nine-image MAE was 3.7666% for K20 and 3.7695% for P32. Mean total times across six methods were within 0.212 s. Neither release mode showed a reliable board-memory saving. See [all 54 observations](paper/data/h3_six.csv) and [fixed crops](paper/data/h3_windows.csv).
 

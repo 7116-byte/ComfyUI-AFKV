@@ -1,4 +1,4 @@
-"""MiniMax H3 Image. Only the final image's post-RoPE BF16 K is reconstructed."""
+"""MiniMax H3 Image. Restrict AFKV to the final image segment."""
 import logging
 
 import torch
@@ -22,7 +22,7 @@ def target(layout):
     if kind != "video" or start < 0 or stop != getattr(layout, "seq_len", None):
         return None
     rows, cols = sig[2] // 2, sig[3] // 2
-    if rows < 2 or cols < 2 or sig[2] % 4 or sig[3] % 4 or rows * cols != stop - start:
+    if rows < 2 or cols < 2 or sig[2] % 2 or sig[3] % 2 or rows * cols != stop - start:
         return None
     return start, stop, rows, cols
 
@@ -73,7 +73,7 @@ def torch_reconstruct(k, query, rows, cols, tables):
     weights = query[0, ::16].float().square().mean(0) if tables is None else None
     chunk = max(1, 65536 // (rows * cols))
     for lo in range(0, k.shape[2], chunk):
-        view = grid[:, :, lo:lo + chunk]
+        view = grid[:rows - rows % 2, :cols - cols % 2, lo:lo + chunk]
         av, bv, cv, dv = (view[i::2, j::2] for i, j in ((0, 0), (0, 1), (1, 1), (1, 0)))
         a, b, c, d = (v.float() for v in (av, bv, cv, dv))
         if tables is None:
@@ -99,7 +99,8 @@ def torch_reconstruct(k, query, rows, cols, tables):
 class ImageKeys:
     _is_afkv_override = True
 
-    def __init__(self, dm, mode):
+    def __init__(self, dm, mode, config=None):
+        self.config = config
         self.dm = dm
         self.mode = mode
         self.layout = None
@@ -126,7 +127,7 @@ class ImageKeys:
             return self._skip("expected unmasked BF16 H3 image inference with 128 channels")
         if self.device != k.device:
             self.device = k.device
-            self.engine = backend.resolve_backend("Auto", k.device)
+            self.engine = backend.resolve_backend(self.config.backend if self.config else "Auto", k.device)
             self.layout = None
         if self.mode == "P32" and self.layout is not layout:
             freq = getattr(getattr(self.dm, "rope", None), "inv_freq", None)
@@ -136,6 +137,12 @@ class ImageKeys:
             return self._skip("unsupported H3 spatial RoPE layout")
         x = k.transpose(1, 2)[:, a:b]
         query = q.transpose(1, 2)[:, a:b]
+        if self.config is not None:
+            # Standalone H3 report tools run without ComfyUI installed.
+            from .optimized import _compress
+            _compress(x, v.transpose(1, 2)[:, a:b], self.config, self.engine, query=query, grid=(rows, cols))
+            self.applied += 1
+            return
         if self.engine == "Triton":
             try:
                 from . import h3_triton
@@ -159,20 +166,23 @@ class ImageKeys:
 def apply_h3(model, mode):
     if mode not in MODES:
         raise ValueError(f"Invalid AFKV H3 Image mode: {mode}")
-    mp = model.clone()
+    return attach_h3(model.clone(), mode)
+
+
+def attach_h3(mp, mode, config=None):
     options = mp.model_options.setdefault("transformer_options", {})
     current = options.get("optimized_attention_override")
     if isinstance(current, ImageKeys):
         options.pop("optimized_attention_override")
     elif current is not None:
-        if mode != "OFF":
+        if mode != "OFF" or config is not None:
             logger.warning("AFKV H3 Image: existing attention override preserved, skipping AFKV.")
         return mp
-    if mode == "OFF":
+    if mode == "OFF" and config is None:
         return mp
-    dm = getattr(getattr(model, "model", None), "diffusion_model", None)
+    dm = getattr(getattr(mp, "model", None), "diffusion_model", None)
     if type(dm).__name__ != "MiniMaxH3ImageModel":
         logger.warning("AFKV H3 Image: unsupported model %s, keeping native path.", type(dm).__name__)
         return mp
-    options["optimized_attention_override"] = ImageKeys(dm, mode)
+    options["optimized_attention_override"] = ImageKeys(dm, mode, config)
     return mp

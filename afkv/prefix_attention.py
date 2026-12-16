@@ -14,6 +14,8 @@ logger = logging.getLogger("ComfyUI-AFKV")
 
 
 def select_mode(requested, x, refs, cfg, backend, stats):
+    if requested == "Joined" and cfg.k_function == "AFKV":
+        return "Joined" if x.shape[0] == 1 and x.dtype == torch.bfloat16 and x.is_cuda else "Standard"
     if (x.shape[0] != 1 or x.shape[-2:] != (64, 64) or x.dtype != torch.bfloat16
             or not x.is_cuda or len(refs) != 2):
         mode = "Standard"
@@ -65,8 +67,9 @@ def fill_attention(ctx, opts, stats, device):
 
 def _joined(q, k, v, heads, buf, opts, kwargs):
     a, b = buf.unbind(1)
-    a[:, -4096:].copy_(k.take())
-    b[:, -4096:].copy_(v.take())
+    n = q.peek().shape[1]
+    a[:, -n:].copy_(k.take())
+    b[:, -n:].copy_(v.take())
     args = [AttentionTensorContainer(t.flatten(2)) for t in (q.take(), a, b)]
     return optimized_attention(*args, heads, transformer_options=opts, **kwargs)
 
@@ -122,7 +125,7 @@ def consume(q, k, v, heads, cache, layer, buf, ctx, stats, opts, **kwargs):
         if mode != "Joined" or not cache.config.square:
             raise RuntimeError("AFKV: invalid deferred prefix")
         target = q.peek()
-        buf = cache.decode(layer, target.device, target.dtype, target.shape[0], tail=4096)
+        buf = cache.decode(layer, target.device, target.dtype, target.shape[0], tail=q.peek().shape[1])
         del target
         stats["deferred_calls"] = stats.get("deferred_calls", 0) + 1
     if mode != "Joined":
@@ -165,6 +168,6 @@ def consume(q, k, v, heads, cache, layer, buf, ctx, stats, opts, **kwargs):
         ctx["attention"] = "Joined"
         stats["direct_disabled"] = True
         stats["fallback"] = "Joined"
-        buf = cache.decode(layer, buf.device, buf.dtype, 1, tail=4096)
+        buf = cache.decode(layer, buf.device, buf.dtype, 1, tail=q.peek().shape[1])
     stats["joined_calls"] = stats.get("joined_calls", 0) + 1
     return _joined(q, k, v, heads, buf, opts, kwargs)

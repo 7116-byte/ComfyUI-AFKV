@@ -9,7 +9,7 @@ import triton.language as tl
 
 from afkv import h3, h3_triton
 from afkv.codec_triton import encode_convrot_from_blhd_triton, decode_convrot_into_blhd_triton
-from afkv.square_triton import _round
+from afkv.square_triton import _round, importance
 
 
 @triton.jit
@@ -76,8 +76,7 @@ def reconstruct(mode, x, query, phase):
         h3_triton.reconstruct(x, query, 128, 128, phase)
     elif mode in ("Q20", "S20"):
         heads = x.shape[2]
-        w = x.new_empty((heads, 128), dtype=torch.float32)
-        h3_triton._power[(heads, 4)](query, w, heads, *query.stride()[1:3], 1024, 1024, num_warps=4)
+        w = importance(query)
         if mode == "S20":
             _sine_tile[(heads*4096,)](x, w, *x.stride()[1:3], num_warps=1, enable_fp_fusion=False)
         else:

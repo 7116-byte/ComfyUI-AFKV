@@ -30,13 +30,14 @@ class Patcher:
         return self.model_options["transformer_options"].get(KEY)
 
 
-def layout():
-    # Text and one reference precede a rectangular 4 x 6 target.
-    pos = torch.zeros((31, 3), dtype=torch.float64)
-    pos[7:, 1] = torch.arange(4).repeat_interleave(6) * .25
-    pos[7:, 2] = torch.arange(6).repeat(4) * .5
-    return SimpleNamespace(seq_len=31, segments=[(0, 3, "text"), (3, 7, "video"),
-                           (7, 31, "video")], signature=(3, 1, 8, 12, 0), position_ids=pos)
+def layout(h=4, w=6):
+    # Text and one reference precede the target.
+    n = 7 + h * w
+    pos = torch.zeros((n, 3), dtype=torch.float64)
+    pos[7:, 1] = torch.arange(h).repeat_interleave(w) * .25
+    pos[7:, 2] = torch.arange(w).repeat(h) * .5
+    return SimpleNamespace(seq_len=n, segments=[(0, 3, "text"), (3, 7, "video"),
+                           (7, n, "video")], signature=(3, 1, h * 2, w * 2, 0), position_ids=pos)
 
 
 class H3Tests(unittest.TestCase):
@@ -76,6 +77,25 @@ class H3Tests(unittest.TestCase):
             self.assertFalse(changed[::2, ::2].any())
             self.assertTrue(changed[1::2].all() and changed[::2, 1::2].all())
 
+    def test_unpaired_target_edges_are_preserved(self):
+        for mode in ("K20", "P32"):
+            hook = h3.apply_h3(self.model, mode).hook
+            for h, w in ((3, 8), (8, 3), (5, 7)):
+                grid = layout(h, w)
+                q, k, v = torch.randn(3, 1, 2, grid.seq_len, 128, dtype=torch.bfloat16).unbind()
+                before = k.clone()
+                hook(lambda *args, **kw: None, q, k, v, 2,
+                     transformer_options={"minimax_h3_layout": grid})
+                self.assertTrue(torch.equal(k[:, :, :7], before[:, :, :7]))
+                changed = (k != before)[:, :, 7:].unflatten(2, (h, w))
+                self.assertTrue(changed.any())
+                self.assertFalse(changed[:, :, ::2, ::2].any())
+                if h % 2:
+                    self.assertFalse(changed[:, :, -1].any())
+                if w % 2:
+                    self.assertFalse(changed[:, :, :, -1].any())
+            self.assertEqual(hook.applied, 3)
+
     def test_p32_uses_half_of_each_axis_pitch(self):
         grid = layout()
         freq = MiniMaxH3ImageModel.rope.inv_freq
@@ -104,7 +124,7 @@ class H3Tests(unittest.TestCase):
                  transformer_options={"minimax_h3_layout": grid})
             self.assertTrue(torch.equal(k, before))
         self.assertEqual(hook.applied, 0)
-        for sig in [(3, 2, 8, 12, 0), (3, 1, 8, 12, 1), (3, 1, 6, 16, 0), (3, 1, 8, 8, 0)]:
+        for sig in [(3, 2, 8, 12, 0), (3, 1, 8, 12, 1), (3, 1, 7, 16, 0), (3, 1, 8, 8, 0)]:
             grid = layout()
             grid.signature = sig
             self.assertIsNone(h3.target(grid))

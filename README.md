@@ -1,8 +1,8 @@
-# ComfyUI-AFKV 2.3.0
+# ComfyUI-AFKV 2.4.0
 
 [English paper (PDF)](paper/AFKV.en.pdf) · [中文论文 PDF](paper/AFKV.zh-CN.pdf) · [论文源码和实测数据](paper/README.md) · [English](README.en.md) · [GPL-3.0](LICENSE)
 
-AFKV 是面向扩散模型的 ComfyUI 节点。它用 2 × 2 图像邻域编码注意力键 K，保留一个可以精确还原的锚点，值 V 可以独立选择旋转量化。可选 **AFKV Compression** 处理千问双图缓存或 1024 文生图，或用 **AFKV H3 Image** 对比 4K 图像 K 的两种重建方式。
+AFKV 是面向扩散模型的 ComfyUI 节点。它用 2 × 2 图像邻域编码注意力键 K，保留一个可以精确还原的锚点，值 V 可以独立选择旋转量化。**AFKV Compression** 支持 MOSS、千问 Image 2.1、Krea2 和 MiniMax H3 Image。目标图与参考图各自按实际长宽分组。**AFKV H3 Image** 另提供 P32。
 
 在 `ComfyUI/custom_nodes` 目录运行以下命令，重启后端并刷新页面。模型、VAE、文本编码器和参考图需自行准备。
 
@@ -10,7 +10,7 @@ AFKV 是面向扩散模型的 ComfyUI 节点。它用 2 × 2 图像邻域编码�
 git clone https://github.com/7116-byte/ComfyUI-AFKV.git
 ```
 
-使用千问、MOSS 或 Krea2 时，搜索 **AFKV Compression**，将它接在模型加载器和采样器的 MODEL 端口之间。这个节点有 K 和 V 两个下拉框。默认 **K32 + INT8C**，自动选择计算后端，千问双图自动使用 Joined。
+搜索 **AFKV Compression**，将它接在模型加载器和采样器的 MODEL 端口之间。这个节点有 K 和 V 两个下拉框。默认 **K32 + INT8C**，自动选择计算后端。K 和 V 同时选 OFF 恢复原生路径。
 
 ```text
 加载扩散模型 ── MODEL ── AFKV Compression ── MODEL ── KSampler
@@ -72,7 +72,7 @@ K32 用两条对角线的差分和一项中点修正表示四点。P32 在此基
 
 只处理目标图像的 RoPE 后 K，保留左上角 BF16 锚点、Q、V、文本和参考位置。每层独立重建后交给原注意力算子，不保存跨步 KV。K20 / P32 的 20 / 32 位指每通道其余三点的合计预算，另计 16 位锚点。**H3 这条路径没有实测整卡显存节省。**
 
-已验证 H3 Image 4096 × 4096 文生图、单张、BF16、每头 128 维，50 层 × 6 步，CUDA + Triton。实现要求偶数行列的目标网格。P32 还需要受支持的 H3 空间 RoPE 布局。其他模型、已有的注意力覆盖、掩码或不兼容的张量会跳过处理。无可用 Triton 时采用 PyTorch，速度和舍入可能不同。本次不涵盖 H3 视频、参考编辑效果或其他分辨率的性能。
+已验证 H3 Image 4096 × 4096 文生图、单张、BF16、每头 128 维，50 层 × 6 步，CUDA + Triton。目标网格可有奇数行列，未成组边缘的 K 保持原值。P32 还需要受支持的 H3 空间 RoPE 布局。其他模型、已有的注意力覆盖、掩码或不兼容的张量会跳过处理。无可用 Triton 时采用 PyTorch，速度和舍入可能不同。本次不涵盖 H3 视频、参考编辑效果或其他分辨率的性能。
 
 ### 4K 成图对照
 
@@ -111,16 +111,19 @@ K20 对 INT8C 有 7/8 组轮廓更高。P32 相对 K32 平均 MAE 降低 11.68%�
 - 双图参考优先保真可先试 **K32 + INT8C**，显存紧张可选 **K20 + INT8C**。需要更小的缓存可尝试 INT4C。建议固定种子比较画面变化。
 - 后端按可用性选择 Triton 或 PyTorch。K20 只在编码时从对应的图像 Q 计算权重，解码无需保留 Q。
 
-## AFKV Compression 的 1024 工作流
+## AFKV Compression 的尺寸和参考图
 
-已验证的目标是 CUDA 推理、1024 × 1024、每头 128 维。非支持的尺寸、参考图组合、模型或冲突的注意力补丁可能使插件退回原生路径。首次运行可能需要编译 Triton 内核。
+正式节点自动读取模型分块后的二维网格，无需手动选择分辨率。K20、K32 和 P32 只处理完整的 2×2 小格，最后一行或一列若落单便保留原始 K。INT8C 和 INT4C 逐位置处理。输出尺寸仍受模型、VAE 与可用显存限制。仅支持每头 128 维的推理路径，冲突的注意力补丁可能导致跳过。旧版 1.x 工作流沿用原限制。
+
+千问 2.1 带一张或多张参考图时，仅量化参考图位置。能建立压缩缓存时跨步复用，单批次 CUDA BF16 优先用 Joined 拼接。缓存预算不足或模型禁用缓存时，改为每步直接量化参考位置。文本和目标位置保持原精度。
 
 | 示例 | 处理范围 |
 |---|---|
-| [千问 Image 2.1 双图参考](examples/AFKV2_qwen21_2ref.json) | 两张参考图均用 1024 × 1024。替换两个 LoadImage 的占位图。压缩参考图前缀，文本和当前目标图保持原精度。 |
+| [千问 Image 2.1 双图参考](examples/AFKV2_qwen21_2ref.json) | 替换 LoadImage 的占位图，可使用不同长宽比。单图只连第一张。 |
 | [MOSS 文生图](examples/AFKV2_moss.json) | 无参考图，仅处理当前图像位置。 |
 | [千问 Image 2.1 文生图](examples/AFKV2_qwen21.json) | 无参考图，仅处理当前图像位置。 |
-| [Krea2 文生图](examples/AFKV2_krea2.json) | 无参考图，在 RoPE 和 KV 头复制前处理图像位置。 |
+| [Krea2 文生图](examples/AFKV2_krea2.json) | 在 RoPE 和 KV 头复制前处理图像位置，按模型补齐后的网格分组。 |
+| MiniMax H3 Image | 通用节点可分别量化目标图的 K、V。专用节点提供 K20 和 P32，保留原始 V。K32 与 P32 是不同算法。 |
 
 三种文生图均在每步处理当前 K/V，没有可跨步复用的参考图缓存。开启量化会增加计算，不能按位宽推断提速或整卡显存降幅。示例使用本地测试模型名，其他环境请在加载器中选择自己的文件。
 

@@ -227,7 +227,10 @@ class AFKVQwenPrefixCache:
                 )
                 if self.config.square:
                     qs = query[:, seg.start : seg.end] if query is not None else None
-                    k_items.append(square.encode(ks, k_mode, backend, qs))
+                    if min(seg.H, seg.W) < 2:
+                        k_items.append(encode_image_direct_blhd(ks, seg.H, seg.W, "bf16", backend))
+                    else:
+                        k_items.append(square.encode(ks, k_mode, backend, qs, grid=(seg.H, seg.W)))
                 elif self.config.at_hook:
                     k_items.append(codec.encode(ks, k_mode, backend))
                 else:
@@ -282,9 +285,10 @@ class AFKVQwenPrefixCache:
                     # through the FFN or the next layer's prefix fill.
                     ctx["pending"] = (self, i, None)
                     return torch.empty((1, 2, 0, 32, 128), device=device, dtype=dtype)
-                buf = self.decode(i, device, dtype, batch_size, tail=4096)
+                tail = ctx["target_len"]
+                buf = self.decode(i, device, dtype, batch_size, tail=tail)
                 ctx["pending"] = (self, i, buf)
-                return buf[:, :, :-4096]
+                return buf[:, :, :-tail]
             rows = [j for j, seg in enumerate(pkt.segments) if seg.kind == "text"]
             if rows:
                 text = torch.stack([torch.cat([items[j].tensor for j in rows], dim=1)
@@ -396,7 +400,7 @@ def _slot_budget(config, segments, batch, dim, layers, key_bytes, backend, eleme
             layer += 2 * n * dim * element_bytes * batch
             continue
         if config.square:
-            k = square.grid_bytes(config.k_compression, element_bytes)
+            k = square.grid_bytes(config.k_compression, element_bytes, (seg.H, seg.W))
         elif config.k_mode_internal in ("convrot_int8", "convrot_int4"):
             k = n * (130 if config.k_mode_internal == "convrot_int8" else 66)
         elif config.ring:
@@ -445,7 +449,7 @@ def attach_qwen_persistent_cache(mp, config, telemetry=None, active=None):
         for group in conds.values():
             for cond in group:
                 refs = cond["model_conds"].get("ref_latents")
-                if refs is not None and (active is None or len(refs.cond) == 2):
+                if refs is not None and (active is None or config.k_function == "AFKV" or len(refs.cond) == 2):
                     return None
         return original_writable(conds, noise_shape, model_options, device)
 

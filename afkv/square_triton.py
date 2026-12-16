@@ -1,4 +1,4 @@
-"""K32 and K20. One program per head and 2×2 block of the 64×64 image."""
+"""K32 and K20. One program per head and 2×2 block of the image."""
 import torch
 import triton
 import triton.language as tl
@@ -74,13 +74,13 @@ def _component(val, base, target, weights, buf, sc, B: tl.constexpr, G: tl.const
 
 
 @triton.jit
-def _kernel(X, W, A, P, S, HEAD, TAIL, NT, H, SB, SN, SH, B: tl.constexpr, SAVE: tl.constexpr,
+def _kernel(X, W, A, P, S, HEAD, TAIL, NT, H, SB, SN, SH, TILES, COLS, B: tl.constexpr, SAVE: tl.constexpr,
             READ: tl.constexpr, WIDTH: tl.constexpr):
     i = tl.program_id(0)
-    bh = i // 1024
-    j = i % 1024
+    bh = i // TILES
+    j = i % TILES
     d = tl.arange(0, 128)
-    ptr = X + bh // H * SB + bh % H * SH + (j // 32 * 128 + j % 32 * 2) * SN + d
+    ptr = X + bh // H * SB + bh % H * SH + (j // (COLS // 2) * 2 * COLS + j % (COLS // 2) * 2) * SN + d
     code = P + i * (48 * B)
     sc = S + i * (16 if B == 10 else 32)
     if READ:
@@ -102,8 +102,8 @@ def _kernel(X, W, A, P, S, HEAD, TAIL, NT, H, SB, SN, SH, B: tl.constexpr, SAVE:
         orig = tl.load(ptr)
         a = orig.to(tl.float32)
         b = tl.load(ptr + SN).to(tl.float32)
-        c = tl.load(ptr + 65 * SN).to(tl.float32)
-        f = tl.load(ptr + 64 * SN).to(tl.float32)
+        c = tl.load(ptr + (COLS + 1) * SN).to(tl.float32)
+        f = tl.load(ptr + COLS * SN).to(tl.float32)
         if SAVE:
             if WIDTH == 176:
                 _write(i, orig, A, HEAD, TAIL, NT)
@@ -135,31 +135,40 @@ def _kernel(X, W, A, P, S, HEAD, TAIL, NT, H, SB, SN, SH, B: tl.constexpr, SAVE:
         if READ:
             tl.store(ptr, a)
         tl.store(ptr + SN, b)
-        tl.store(ptr + 65 * SN, c)
-        tl.store(ptr + 64 * SN, f)
+        tl.store(ptr + (COLS + 1) * SN, c)
+        tl.store(ptr + COLS * SN, f)
 
 
 @triton.jit
-def _power(Q, W, H, SB, SL, SH):
+def _power(Q, W, H, SB, SL, SH, N, BLOCK: tl.constexpr):
     bh = tl.program_id(0)
     ch = tl.program_id(1) * 32 + tl.arange(0, 32)
     ptr = Q + bh // H * SB + bh % H * SH
-    x = tl.load(ptr + (tl.arange(0, 256) * 16)[:, None] * SL + ch[None, :]).to(tl.float32)
-    tl.store(W + bh * 128 + ch, tl.sum(x * x, 0) * (1. / 256.))
+    t = tl.arange(0, BLOCK)
+    acc = tl.full((32,), 0., tl.float32)
+    for start in range(0, N, BLOCK):
+        sample = start + t
+        x = tl.load(ptr + (sample * 16)[:, None] * SL + ch[None, :], sample[:, None] < N, 0.).to(tl.float32)
+        acc += tl.sum(x * x, 0)
+    tl.store(W + bh * 128 + ch, acc / N)
 
 
 def importance(q):
-    b, _, h, d = q.shape
+    b, n, h, d = q.shape
     w = q.new_empty((b, h, d), dtype=torch.float32)
-    _power[(b * h, 4)](q, w, h, *q.stride()[:3], num_warps=4)
+    samples = (n + 15) // 16
+    block = min(1024, triton.next_power_of_2(samples))
+    _power[(b * h, 4)](q, w, h, *q.stride()[:3], samples, block, num_warps=4)
     return w
 
 
-def run(x, weights, buffers, bits, transient=False, decode=False):
+def run(x, weights, buffers, bits, transient=False, decode=False, grid=(64, 64)):
     b, _, h, _ = x.shape
     width = buffers[0].shape[-1] if not transient and buffers[0].dtype == torch.uint8 else 0
-    hdr, tail = buffers[3:] if width == 176 else (None, None)
+    hdr, tail = buffers[3:5] if width == 176 else (None, None)
     nt = tail.numel() if tail is not None else 0
-    _kernel[(b * h * 1024,)](x, weights, *buffers[:3], hdr, tail if nt else buffers[0], nt,
-                             h, *x.stride()[:3], bits, not transient and not decode, decode,
+    rows, cols = grid
+    tiles = (rows // 2) * (cols // 2)
+    _kernel[(b * h * tiles,)](x, weights, *buffers[:3], hdr, tail if nt else buffers[0], nt,
+                             h, *x.stride()[:3], tiles, cols, bits, not transient and not decode, decode,
                              width, num_warps=1, enable_fp_fusion=False)

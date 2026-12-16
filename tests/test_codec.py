@@ -35,6 +35,28 @@ class CodecTests(unittest.TestCase):
             self.assertTrue(torch.equal(x, y))
             x[..., 0] = 2.0 ** -65
 
+    def test_rectangular_packets_and_exact_edges(self):
+        for h, w in ((4, 10), (5, 9), (8, 3), (3, 8)):
+            q, k = torch.randn(2, 2, h * w, 2, 128, dtype=torch.bfloat16).unbind()
+            for mode in ("K20", "K32"):
+                with self.subTest(grid=(h, w), mode=mode):
+                    packet = square.encode(k, mode, "PyTorch", q, grid=(h, w))
+                    self.assertLessEqual(packet.actual_bytes(), 4 * square.grid_bytes(mode, grid=(h, w)))
+                    buf = torch.zeros(2, h * w + 2, 2, 128, dtype=k.dtype)
+                    out = buf[:, 1:-1]
+                    square.decode(packet.to("cpu"), out, "PyTorch")
+                    self.assertFalse(buf[:, (0, -1)].any())
+                    dynamic = k.clone()
+                    square.encode(dynamic, mode, "PyTorch", q, transient=True, grid=(h, w))
+                    self.assertTrue(torch.equal(dynamic, out))
+                    changed = (k != out).unflatten(1, (h, w)).any(dim=(-1, -2))
+                    self.assertTrue(changed.any())
+                    self.assertFalse(changed[:, ::2, ::2].any())
+                    if h % 2:
+                        self.assertFalse(changed[:, -1].any())
+                    if w % 2:
+                        self.assertFalse(changed[:, :, -1].any())
+
     def test_four_point_packets(self):
         q, k = torch.randn(2, 1, 4096, 2, 128, dtype=torch.bfloat16).unbind()
         for mode in ("K20", "K32"):

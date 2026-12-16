@@ -18,7 +18,7 @@ from comfy.ldm.modules.attention import AttentionTensorContainer, optimized_atte
 from .backend import decode_image_direct_blhd, encode_image_direct_blhd, resolve_backend
 from .codec_pytorch import ConvRotPacked, RawBF16Segment
 from .dynamic_k import DYN_DM_WRAPPER_KEY
-from .optimized import moss_attention
+from .optimized import _compress, moss_attention
 
 logger = logging.getLogger("ComfyUI-AFKV")
 
@@ -132,6 +132,7 @@ def _stream(block, args, h, w, cfg, backend, stats):
 
 def attach_t2i(mp, config):
     fast = config.compression_scope == "1024 Optimized"
+    adaptive = config.k_function == "AFKV"
     stats = {"invocations": 0, "skipped": 0}
     mp.model_options.setdefault("transformer_options", {})["_afkv_dynamic_state"] = stats
 
@@ -139,17 +140,32 @@ def attach_t2i(mp, config):
         opts = transformer_options or {}
         dm = executor.class_obj
         h, w = x.shape[-2:]
+        conditioned = (kwargs.get("ref_latents") or kwargs.get("ref_kv") is not None
+                       or kwargs.get("context_attention_bias") is not None)
         if (comfy.model_management.in_training or not torch.is_inference_mode_enabled()
-                or kwargs.get("ref_latents") or kwargs.get("ref_kv") is not None
-                or kwargs.get("context_attention_bias") is not None
                 or opts.get("optimized_attention_override") is not None
-                or opts.get("patches_replace", {}).get("dit") or min(h,w) < 6
-                or (fast and ((h, w) != (64, 64) or not x.is_cuda))):
+                or opts.get("patches_replace", {}).get("dit")
+                or (not adaptive and (conditioned or min(h, w) < 6
+                    or (fast and ((h, w) != (64, 64) or not x.is_cuda))))):
             if not stats["skipped"]:
                 logger.warning("AFKV MOSS: unsupported input, device, training or hooks. Using native blocks.")
             stats["skipped"] += 1
             return executor(x, timestep, context, transformer_options=opts, **kwargs)
         backend = resolve_backend(config.backend, device=x.device) if not config.is_noop else "PyTorch"
+        if conditioned:
+            # Keep the native text mask, reference modulation and KV concatenation.
+            def attention(fn, q, k, v, heads, **kw):
+                if "block_index" in kw["transformer_options"] and q.shape[1] >= h * w + context.shape[1]:
+                    n = h * w
+                    keys = k[:, :n].unflatten(-1, (heads, 128))
+                    values = v[:, :n].unflatten(-1, (heads, 128))
+                    query = q[:, :n].unflatten(-1, (heads, 128)) if config.k_compression == "K20" else None
+                    _compress(keys, values, config, backend, query=query, grid=(h, w))
+                    stats["invocations"] += 1
+                return fn(q, k, v, heads, **kw)
+            opts = dict(opts, optimized_attention_override=attention)
+            return executor(x, timestep, context, transformer_options=opts, **kwargs)
+
         inverse = None
 
         def process(args, extra):
@@ -157,13 +173,13 @@ def attach_t2i(mp, config):
             block = dm.layers[args["transformer_options"]["block_index"]]
             if fast:
                 if inverse is None and config.needs_inverse_rope:
-                    inverse = args["pe"][:, :4096].transpose(-1, -2).contiguous()
-                out = moss_attention(block, args, config, backend, stats, inverse)
+                    inverse = args["pe"][:, :h * w].transpose(-1, -2).contiguous()
+                out = moss_attention(block, args, config, backend, stats, inverse, (h, w))
             else:
                 out = _stream(block, args, h, w, config, backend, stats)
             image = moss.residual(args["img"], block.proj["o"](out), args["mod"], 2, None)
             del out
-            return {"img": _ffn(block, image, args["mod"], balanced=fast)}
+            return {"img": _ffn(block, image, args["mod"], balanced=fast and h * w <= 4096)}
 
         replacements = {("single_block", i): process for i in range(len(dm.layers))}
         opts = dict(opts, patches_replace=dict(opts.get("patches_replace", {}), dit=replacements))

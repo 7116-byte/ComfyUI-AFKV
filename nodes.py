@@ -96,8 +96,12 @@ def apply_afkv_compression(
         logger.info("[ComfyUI-AFKV] K=OFF, V=BF16 -> native model behavior preserved (%s).", info.class_name)
         return mp
 
-    # Unsupported architecture: safe skip with explicit log
-    if info.model_type == "unsupported":
+    if info.model_type == "minimax_h3_image" and cfg.k_function == "AFKV":
+        from .afkv.h3 import attach_h3
+        return attach_h3(mp, cfg.k_compression, cfg)
+
+    # Keep H3 out of the legacy 1.x hooks.
+    if info.model_type in ("unsupported", "minimax_h3_image"):
         logger.warning(
             "[ComfyUI-AFKV] Unsupported model architecture '%s' (head_dim=%d); safely skipping AFKV.",
             info.class_name,
@@ -252,7 +256,7 @@ class AFKVCompressionV2(io.ComfyNode):
             node_id="AFKVCompressionV2",
             display_name="AFKV Compression",
             category="model_patches/optimization",
-            description="1024 × 1024 · MOSS、千问 Image 2.1、Krea2 文生图及千问双图参考。双图只压缩参考图缓存。两侧 OFF 恢复原生路径。",
+            description="MOSS、千问 Image 2.1、Krea2、H3 Image 自动适配图像尺寸。千问带参考图时仅量化参考图。两侧 OFF 恢复原生路径。",
             inputs=[
                 io.Model.Input("model"),
                 io.Combo.Input("k", display_name="K", options=list(KEY_MODES), default="K32",

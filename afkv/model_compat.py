@@ -8,7 +8,7 @@ from typing import Any
 
 @dataclass(frozen=True)
 class ModelInfo:
-    model_type: str               # "moss_image", "qwen_image21", "krea2", "unsupported"
+    model_type: str
     class_name: str
     has_persistent_cache: bool
     supports_dynamic_k: bool
@@ -46,5 +46,9 @@ def detect_model_info(model_patcher: Any) -> ModelInfo:
         kv_h = int(getattr(attn0, "kvheads", 12)) if attn0 is not None else 12
         hd = int(getattr(attn0, "headdim", 128)) if attn0 is not None else 128
         return ModelInfo("krea2", cls_name, has_persistent_cache=False, supports_dynamic_k=(hd == 128), kv_heads=kv_h, head_dim=hd)
+
+    if cls_name == "MiniMaxH3ImageModel":
+        attn = dm.blocks[0].attn
+        return ModelInfo("minimax_h3_image", cls_name, False, False, attn.heads, attn.head_dim)
 
     return ModelInfo("unsupported", cls_name, False, False, 0, 0)

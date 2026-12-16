@@ -13,10 +13,10 @@ def _miss(e, top):
 
 
 @triton.jit
-def _plan(X, HEAD, COUNT, H, SB, SN, SH, R: tl.constexpr, C: tl.constexpr):
+def _plan(X, HEAD, COUNT, H, SB, SN, SH, TILES, C):
     i = tl.program_id(0)
-    bh = i // (R * C // 4)
-    j = i % (R * C // 4)
+    bh = i // (TILES)
+    j = i % (TILES)
     pos = j // (C // 2) * 2 * C + j % (C // 2) * 2
     x = tl.load(X + bh // H * SB + bh % H * SH + pos * SN + tl.arange(0, 128))
     e = (x.to(tl.uint16, bitcast=True).to(tl.int32) >> 7) & 255
@@ -37,12 +37,13 @@ def plan(x, rows=64, cols=64):
     b, n, h, d = x.shape
     if x.dtype != torch.bfloat16 or n != rows*cols or d != 128 or x.stride(-1) != 1:
         raise ValueError("Invalid BF16 anchor input")
-    size = b * h * n // 4
+    tiles = (rows // 2) * (cols // 2)
+    size = b * h * tiles
     if not size or size >= (1 << 24):
         return None, None
     header = torch.empty(size, dtype=torch.int32, device=x.device)
     cost = torch.empty_like(header)
-    _plan[(size,)](x, header, cost, h, *x.stride()[:3], rows, cols, num_warps=1)
+    _plan[(size,)](x, header, cost, h, *x.stride()[:3], tiles, cols, num_warps=1)
     ends = cost.cumsum(0, dtype=torch.int32)
     count = int(ends[-1])
     if not fits(size, count):
